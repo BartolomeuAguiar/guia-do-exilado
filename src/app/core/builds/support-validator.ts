@@ -1,7 +1,16 @@
+import type { ParsedItem } from '../item-parser';
 import type { GemInfo } from '../models';
 import type { ParsedBuildSkill } from './build-file';
 
 export type IssueSeverity = 'critical' | 'warn' | 'info';
+
+export interface GearDamageProfile {
+  elementalSources: string[];
+  chaosSources: string[];
+  ailmentSources: string[];
+  rangedWeapon?: string;
+  casterWeapon?: string;
+}
 
 export interface SupportIssue {
   severity: IssueSeverity;
@@ -152,8 +161,88 @@ function checkGemAntiSynergy(skillName: string, gemName: string): Omit<SupportIs
   return null;
 }
 
+export function extractGearProfile(equippedItems: Record<string, ParsedItem | undefined>): GearDamageProfile {
+  const elementalSources: string[] = [];
+  const chaosSources: string[] = [];
+  const ailmentSources: string[] = [];
+  let rangedWeapon: string | undefined;
+  let casterWeapon: string | undefined;
+
+  for (const [slotKey, item] of Object.entries(equippedItems)) {
+    if (!item) continue;
+    const label = item.name || item.base || slotKey;
+    const cls = item.itemClass.toLowerCase();
+    if (slotKey.startsWith('Weapon1')) {
+      if (cls.includes('crossbow') || cls.includes('bow')) rangedWeapon = `${label} (${item.itemClass})`;
+      if (cls.includes('wand') || cls.includes('staff') || cls.includes('sceptre')) casterWeapon = `${label} (${item.itemClass})`;
+    }
+    for (const p of item.properties) {
+      const pl = p.label.toLowerCase();
+      if (pl.includes('elemental damage') || pl.includes('fire damage') || pl.includes('cold damage') || pl.includes('lightning damage')) {
+        elementalSources.push(`${label}: ${p.label} ${p.value}`);
+      } else if (pl.includes('chaos damage')) {
+        chaosSources.push(`${label}: ${p.label} ${p.value}`);
+      }
+    }
+    for (const m of item.mods) {
+      for (const line of m.lines) {
+        const txt = line.map((p) => p.text ?? p.shown ?? (p.value !== undefined ? String(p.value) : '')).join('').trim();
+        const low = txt.toLowerCase();
+        if (/fire damage|cold damage|lightning damage|elemental damage/.test(low) && !/resistance/.test(low)) {
+          elementalSources.push(`${label}: ${txt}`);
+        }
+        if (/chaos damage/.test(low) && !/resistance/.test(low)) {
+          chaosSources.push(`${label}: ${txt}`);
+        }
+        if (/ignite|shock|chill|freeze|elemental ailment/.test(low) && !/avoid|reduced.*on you/.test(low)) {
+          ailmentSources.push(`${label}: ${txt}`);
+        }
+      }
+    }
+  }
+  return { elementalSources, chaosSources, ailmentSources, rangedWeapon, casterWeapon };
+}
+
+function checkGearAntiSynergy(skillName: string, gemName: string, gear: GearDamageProfile): Omit<SupportIssue, 'skillId' | 'skillName' | 'gemName'> | null {
+  const gm = norm(gemName);
+
+  if (gm === 'brutality' && (gear.elementalSources.length || gear.chaosSources.length)) {
+    const sample = [...gear.elementalSources, ...gear.chaosSources].slice(0, 2).join(' | ');
+    return {
+      severity: 'critical',
+      titlePt: `PERIGO: ${gemName} remove o dano elemental/caos do seu equipamento!`,
+      titleEn: `DANGER: ${gemName} removes elemental/chaos damage from your equipped gear!`,
+      detailPt: `Seu equipamento atual possui dano Elemental/Caos (${sample}). A gema ${gemName} remove 100% desse dano em ${skillName}.`,
+      detailEn: `Your equipped gear deals Elemental/Chaos damage (${sample}). ${gemName} removes 100% of it on ${skillName}.`,
+    };
+  }
+
+  if (gm === 'elemental focus' && gear.ailmentSources.length) {
+    const sample = gear.ailmentSources.slice(0, 2).join(' | ');
+    return {
+      severity: 'critical',
+      titlePt: `PERIGO: ${gemName} anula bônus de Ailment do equipamento`,
+      titleEn: `DANGER: ${gemName} negates Ailment scaling on your gear`,
+      detailPt: `Seu equipamento possui sinergia de Ailments (${sample}), mas ${gemName} impede causar Ignite/Shock/Chill em ${skillName}.`,
+      detailEn: `Your equipped gear scales Ailments (${sample}), but ${gemName} prevents inflicting Ignite/Shock/Chill on ${skillName}.`,
+    };
+  }
+
+  if (MELEE_ONLY_SUPPORTS.has(gm) && gear.rangedWeapon) {
+    return {
+      severity: 'critical',
+      titlePt: `Incompatível com arma equipada: ${gear.rangedWeapon}`,
+      titleEn: `Incompatible with equipped weapon: ${gear.rangedWeapon}`,
+      detailPt: `${gemName} exige ataque Melee e não funciona com sua arma à distância (${gear.rangedWeapon}).`,
+      detailEn: `${gemName} requires Melee attacks and does not work with your ranged weapon (${gear.rangedWeapon}).`,
+    };
+  }
+
+  return null;
+}
+
 /**
- * Analisa a alocação atual de habilidades e gemas de suporte contra o guia `.build`,
+ * Analisa a alocação atual de habilidades e gemas de suporte contra o guia `.build` e o equipamento real,
  * detectando gemas faltantes, nível insuficiente, duplicatas e gemas que quebram o dano.
  */
 export function validateSkillSetup(
@@ -162,10 +251,12 @@ export function validateSkillSetup(
   ascendancyId: string,
   playerLevel: number | null,
   gemsList: GemInfo[] = [],
+  equippedItems: Record<string, ParsedItem | undefined> = {},
 ): BuildValidationReport {
   const issues: SupportIssue[] = [];
   const groups: SkillGroupStatus[] = [];
   const supportUsage = new Map<string, string[]>();
+  const gearProfile = extractGearProfile(equippedItems);
 
   let totalExpectedSupports = 0;
   let totalAllocatedExpected = 0;
@@ -219,7 +310,8 @@ export function validateSkillSetup(
         else if (gInfo.attr === 'int') int++;
       }
 
-      const anti = checkGemAntiSynergy(sk.name, supName);
+      const gearAnti = checkGearAntiSynergy(sk.name, supName, gearProfile);
+      const anti = gearAnti ?? checkGemAntiSynergy(sk.name, supName);
       if (anti) {
         groupIssues.push({
           ...anti,

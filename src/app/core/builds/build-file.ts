@@ -34,6 +34,14 @@ export interface PoE2BuildFile {
   skills?: PoE2BuildSkill[];
 }
 
+export type DefenseType = 'any' | 'armour' | 'evasion' | 'es';
+export type AffixKind = 'prefix' | 'suffix' | 'any';
+
+export interface AffixTarget {
+  text: string;
+  kind: AffixKind;
+}
+
 export interface ParsedBuildSlot {
   key: string;
   inventoryId: string;
@@ -41,6 +49,8 @@ export interface ParsedBuildSlot {
   slotY: number;
   baseName: string;
   targetMods: string[];
+  defenseType?: DefenseType;
+  affixTargets?: AffixTarget[];
   levelInterval: [number, number];
   rawText: string;
 }
@@ -418,3 +428,36 @@ export const SAMPLE_GRENADES_BUILD: PoE2BuildFile = {
     { id: 'Metadata/Items/Gem/SkillGemAscendancyVirtuousBarrier' },
   ],
 };
+
+const DEFAULT_EMPTY_SLOTS = ['Weapon1', 'Offhand1', 'Helm1', 'BodyArmour1', 'Gloves1', 'Boots1', 'Amulet1', 'Belt1', 'Ring1', 'Ring2'];
+
+export function createEmptyBuildProfile(name: string): PoE2BuildFile {
+  return {
+    name: name.trim() || 'Minha Build',
+    author: '',
+    ascendancy: '',
+    inventory_slots: DEFAULT_EMPTY_SLOTS.map((inventory_id) => ({
+      inventory_id,
+      additional_text: '',
+      level_interval: [1, 100],
+      slot_x: 0,
+      slot_y: 0,
+    })),
+    skills: [],
+    passives: [],
+  };
+}
+
+export function createSkillFromGemName(name: string, gemsList: GemInfo[] = []): ParsedBuildSkill {
+  const clean = name.trim();
+  const info = lookupGem(clean, false, gemsList);
+  const slug = clean.replace(/[^a-zA-Z0-9]+/g, '');
+  return {
+    id: `Custom/Skill/${slug || Date.now()}`,
+    name: clean,
+    kind: info?.type === 'spirit' ? 'spirit' : 'skill',
+    attr: info?.attr ?? 'none',
+    supports: [],
+  };
+}
+

@@ -1,5 +1,5 @@
 <div class="tracker">
-  <!-- Barra superior: importar .build ou trocar de build salva -->
+  <!-- Barra superior: importar .build, criar perfil ou trocar de build salva -->
   <div class="tbar">
     <div class="tbar-left">
       @if (tracker.builds().length) {
@@ -14,6 +14,10 @@
         <span>{{ 'tracker.importFile' | t }}</span>
         <input type="file" accept=".build,.json" hidden (change)="onFileSelected($event)" />
       </label>
+      <button type="button" class="tbtn" (click)="createBlank()">
+        <app-icon name="plus" [size]="16" />
+        <span>{{ 'tracker.newBlank' | t }}</span>
+      </button>
       <button type="button" class="tbtn" (click)="showPasteModal.set(!showPasteModal())">
         <app-icon name="copy" [size]="16" />
         <span>{{ 'tracker.pasteJson' | t }}</span>
@@ -71,7 +75,11 @@
           <span>{{ 'tracker.importFile' | t }}</span>
           <input type="file" accept=".build,.json" hidden (change)="onFileSelected($event)" />
         </label>
-        <button type="button" class="tbtn" (click)="tracker.loadSample()">
+        <button type="button" class="tbtn" (click)="createBlank()">
+          <app-icon name="plus" [size]="16" />
+          <span>{{ 'tracker.newBlank' | t }}</span>
+        </button>
+        <button type="button" class="tbtn ghost" (click)="tracker.loadSample()">
           <app-icon name="spark" [size]="16" />
           <span>{{ 'tracker.loadSample' | t }}</span>
         </button>
@@ -149,11 +157,15 @@
         @for (slot of active.parsed.slots; track slot.key) {
           @let prog = active.slots[slot.key];
           @let status = prog?.status ?? 'missing';
+          @let eqMatch = active.equippedMatches[slot.key];
           <div class="slot-card" [class]="'slot-card st-' + status">
             <div class="slot-head">
               <div>
                 <span class="slot-name">{{ slotLabel(slot) }}</span>
                 <span class="slot-lvl">Lv {{ slot.levelInterval[0] }}–{{ slot.levelInterval[1] }}</span>
+                @if (slot.defenseType && slot.defenseType !== 'any') {
+                  <span class="def-badge">{{ slot.defenseType === 'es' ? 'Energy Shield' : slot.defenseType === 'armour' ? 'Armour' : 'Evasion' }}</span>
+                }
               </div>
               <div class="status-pills">
                 <button type="button" class="pill" [class.on]="status === 'missing'" (click)="setStatus(slot.key, 'missing')">{{ 'tracker.st.missing' | t }}</button>
@@ -167,23 +179,68 @@
               <div class="slot-base">{{ slot.baseName }}</div>
             }
 
-            @if (slot.targetMods.length) {
+            <!-- Modelo definido (Prefixos / Sufixos / Mods) -->
+            @if (slot.affixTargets?.length) {
+              <ul class="mod-list">
+                @for (a of slot.affixTargets; track $index) {
+                  <li>
+                    @if (a.kind !== 'any') {
+                      <span class="aff-tag" [class]="a.kind">{{ a.kind === 'prefix' ? 'P' : 'S' }}</span>
+                    }
+                    <span>{{ a.text }}</span>
+                  </li>
+                }
+              </ul>
+            } @else if (slot.targetMods.length) {
               <ul class="mod-list">
                 @for (m of slot.targetMods; track m) {
                   <li>{{ m }}</li>
                 }
               </ul>
+            } @else {
+              <p class="no-model">{{ 'tracker.model.empty' | t }}</p>
             }
 
-            @if (prog?.equippedSummary) {
+            <!-- Resumo do Item Atualmente Equipado contra o Modelo -->
+            @if (eqMatch) {
+              <div class="equipped-box">
+                <div class="eq-head">
+                  <span><app-icon name="check" [size]="14" /> <b>{{ 'tracker.equipped.label' | t }}:</b> {{ eqMatch.itemName }}</span>
+                  <div class="eq-right">
+                    <span class="score" [class.good]="eqMatch.score >= 70" [class.mid]="eqMatch.score >= 40 && eqMatch.score < 70" [class.low]="eqMatch.score < 40">{{ eqMatch.score }}%</span>
+                    <button type="button" class="eq-clear" (click)="tracker.clearEquippedItem(slot.key)" title="Limpar">×</button>
+                  </div>
+                </div>
+                <div class="eq-affixes">
+                  @if (eqMatch.prefixTotal > 0) {
+                    <span>{{ 'tracker.model.prefixes' | t }}: <b>{{ eqMatch.prefixMatched }}/{{ eqMatch.prefixTotal }}</b></span>
+                  }
+                  @if (eqMatch.suffixTotal > 0) {
+                    <span>{{ 'tracker.model.suffixes' | t }}: <b>{{ eqMatch.suffixMatched }}/{{ eqMatch.suffixTotal }}</b></span>
+                  }
+                  @if (eqMatch.openPrefixes !== null && eqMatch.openSuffixes !== null) {
+                    <span class="open-slots">{{ eqMatch.openPrefixes }}P / {{ eqMatch.openSuffixes }}S {{ 'tracker.model.open' | t }}</span>
+                  }
+                </div>
+              </div>
+            } @else if (prog?.equippedSummary) {
               <div class="equipped-note">
                 <app-icon name="check" [size]="14" />
                 <span>{{ prog?.equippedSummary }}</span>
               </div>
             }
 
+            <!-- Ações do Slot -->
             <div class="slot-actions">
-              <button type="button" class="tbtn small" (click)="openCompare(slot)">
+              <button type="button" class="tbtn small" (click)="openModelEditor(slot)">
+                <app-icon name="edit" [size]="14" />
+                <span>{{ 'tracker.model.edit' | t }}</span>
+              </button>
+              <button type="button" class="tbtn small" (click)="openCompare(slot, 'equipped')">
+                <app-icon name="shield" [size]="14" />
+                <span>{{ 'tracker.equipped.setBtn' | t }}</span>
+              </button>
+              <button type="button" class="tbtn small" (click)="openCompare(slot, 'candidate')">
                 <app-icon name="search" [size]="14" />
                 <span>{{ 'tracker.compareItem' | t }}</span>
               </button>
@@ -193,10 +250,71 @@
               </button>
             </div>
 
+            <!-- Editor Inline do Modelo do Item -->
+            @if (editingSlotKey() === slot.key) {
+              <div class="model-editor">
+                <div class="me-row">
+                  <label>
+                    <small>{{ 'tracker.model.base' | t }}</small>
+                    <input type="text" [value]="editBaseName()" (input)="editBaseName.set($any($event.target).value)" [placeholder]="'tracker.model.basePh' | t" />
+                  </label>
+                  <label>
+                    <small>{{ 'tracker.model.defense' | t }}</small>
+                    <select [value]="editDefenseType()" (change)="editDefenseType.set($any($event.target).value)">
+                      <option value="any">{{ 'tracker.model.defAny' | t }}</option>
+                      <option value="es">Energy Shield</option>
+                      <option value="armour">Armour</option>
+                      <option value="evasion">Evasion</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="me-affixes">
+                  <small>{{ 'tracker.model.affixes' | t }}</small>
+                  @for (a of editAffixes(); track $index) {
+                    <div class="me-aff-row">
+                      <span class="aff-tag" [class]="a.kind">{{ a.kind === 'prefix' ? 'P' : a.kind === 'suffix' ? 'S' : '?' }}</span>
+                      <span>{{ a.text }}</span>
+                      <button type="button" (click)="removeModelAffix($index)">×</button>
+                    </div>
+                  }
+                  <div class="me-add">
+                    <select [value]="newAffixKind()" (change)="newAffixKind.set($any($event.target).value)">
+                      <option value="prefix">{{ 'tracker.model.prefix' | t }}</option>
+                      <option value="suffix">{{ 'tracker.model.suffix' | t }}</option>
+                      <option value="any">{{ 'tracker.model.anyAffix' | t }}</option>
+                    </select>
+                    <input
+                      type="text"
+                      [value]="newAffixText()"
+                      (input)="newAffixText.set($any($event.target).value)"
+                      (keydown.enter)="addModelAffix()"
+                      [placeholder]="'tracker.model.affixPh' | t"
+                    />
+                    <button type="button" class="tbtn small" (click)="addModelAffix()">+</button>
+                  </div>
+                  <div class="me-presets">
+                    @for (p of affixPresets; track p.text) {
+                      <button type="button" class="preset-chip" (click)="addModelAffix(p.text, p.kind)">
+                        <span class="aff-tag" [class]="p.kind">{{ p.kind === 'prefix' ? 'P' : 'S' }}</span>
+                        {{ p.text }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <div class="me-actions">
+                  <button type="button" class="tbtn primary small" (click)="saveModel(slot)">{{ 'tracker.model.save' | t }}</button>
+                  <button type="button" class="tbtn small" (click)="editingSlotKey.set(null)">{{ 'tools.cancel' | t }}</button>
+                </div>
+              </div>
+            }
+
+            <!-- Painel de Colar Item (Equipado ou Candidato) -->
             @if (compareSlotKey() === slot.key) {
               <div class="compare-panel">
                 <div class="compare-top">
-                  <span>{{ 'tracker.compareHint' | t }}</span>
+                  <span>{{ compareMode() === 'equipped' ? ('tracker.equipped.hint' | t) : ('tracker.compareHint' | t) }}</span>
                   <button type="button" class="tbtn small" (click)="pasteFromClipboard(slot)">{{ 'tracker.pasteClip' | t }}</button>
                 </div>
                 <textarea rows="4" [value]="compareText()" (input)="runCompare(slot, $any($event.target).value)" [placeholder]="'tracker.comparePlaceholder' | t"></textarea>
@@ -204,21 +322,57 @@
                   <p class="err">{{ compareError() }}</p>
                 }
                 @if (compareResult(); as res) {
+                  @let diff = compareMode() === 'candidate' ? candidateDiff(slot.key, res) : null;
                   <div class="compare-res">
                     <div class="cres-head">
                       <strong>{{ res.itemName }}</strong>
-                      <span class="score" [class.good]="res.score >= 70" [class.mid]="res.score >= 40 && res.score < 70" [class.low]="res.score < 40">{{ res.score }}%</span>
+                      <div class="cres-scores">
+                        @if (diff) {
+                          <span class="delta" [class.pos]="diff.scoreDelta > 0" [class.neg]="diff.scoreDelta < 0">
+                            {{ diff.scoreDelta > 0 ? '+' : '' }}{{ diff.scoreDelta }}% vs {{ 'tracker.equipped.short' | t }}
+                          </span>
+                        }
+                        <span class="score" [class.good]="res.score >= 70" [class.mid]="res.score >= 40 && res.score < 70" [class.low]="res.score < 40">{{ res.score }}%</span>
+                      </div>
                     </div>
                     <div class="cres-flags">
                       <span [class.ok]="res.baseMatch" [class.bad]="!res.baseMatch">{{ res.baseMatch ? '✓' : '✗' }} {{ 'tracker.baseCheck' | t }}: {{ res.itemBase }}</span>
+                      @if (res.defenseType !== 'any') {
+                        <span [class.ok]="res.defenseMatch" [class.bad]="!res.defenseMatch">{{ res.defenseMatch ? '✓' : '✗' }} {{ res.defenseType.toUpperCase() }}</span>
+                      }
+                      @if (res.prefixTotal > 0) {
+                        <span>P: {{ res.prefixMatched }}/{{ res.prefixTotal }}</span>
+                      }
+                      @if (res.suffixTotal > 0) {
+                        <span>S: {{ res.suffixMatched }}/{{ res.suffixTotal }}</span>
+                      }
+                      @if (res.openPrefixes !== null && res.openSuffixes !== null) {
+                        <span>{{ res.openPrefixes }}P / {{ res.openSuffixes }}S {{ 'tracker.model.open' | t }}</span>
+                      }
                       @if (res.levelReq !== undefined) {
                         <span [class.ok]="res.levelOk" [class.bad]="!res.levelOk">Lv {{ res.levelReq }}</span>
                       }
                     </div>
+                    @if (diff && (diff.gainedMods.length || diff.lostMods.length)) {
+                      <div class="diff-box">
+                        @for (g of diff.gainedMods; track g) {
+                          <span class="gained">+ {{ g }}</span>
+                        }
+                        @for (l of diff.lostMods; track l) {
+                          <span class="lost">− {{ l }}</span>
+                        }
+                      </div>
+                    }
                     <ul class="cres-mods">
                       @for (d of res.details; track d.target) {
                         <li [class.ok]="d.matched" [class.miss]="!d.matched">
-                          <span>{{ d.matched ? '✓' : '✗' }} {{ d.target }}</span>
+                          <span>
+                            {{ d.matched ? '✓' : '✗' }}
+                            @if (d.affixKind !== 'any') {
+                              [{{ d.affixKind === 'prefix' ? 'P' : 'S' }}]
+                            }
+                            {{ d.target }}
+                          </span>
                           @if (d.foundText) {
                             <small>→ {{ d.foundText }}</small>
                           }
@@ -227,7 +381,7 @@
                     </ul>
                     <button type="button" class="tbtn primary small" (click)="equipCompared(slot)">
                       <app-icon name="check" [size]="14" />
-                      <span>{{ 'tracker.markEquipped' | t }}</span>
+                      <span>{{ compareMode() === 'equipped' ? ('tracker.equipped.saveBtn' | t) : ('tracker.markEquipped' | t) }}</span>
                     </button>
                   </div>
                 }
@@ -284,6 +438,27 @@
             <option [value]="g"></option>
           }
         </datalist>
+        <datalist id="gde-active-gems">
+          @for (g of activeGemNames(); track g) {
+            <option [value]="g"></option>
+          }
+        </datalist>
+
+        <!-- Adicionar habilidade manualmente (útil em perfis criados do zero) -->
+        <div class="add-skill-bar">
+          <input
+            type="text"
+            list="gde-active-gems"
+            [value]="newSkillInput()"
+            (input)="newSkillInput.set($any($event.target).value)"
+            (keydown.enter)="addActiveSkill()"
+            [placeholder]="'tracker.addSkillPh' | t"
+          />
+          <button type="button" class="tbtn primary small" (click)="addActiveSkill()">
+            <app-icon name="plus" [size]="14" />
+            <span>{{ 'tracker.addSkillBtn' | t }}</span>
+          </button>
+        </div>
 
         <!-- Grupos de Skills -->
         <div class="skill-groups">

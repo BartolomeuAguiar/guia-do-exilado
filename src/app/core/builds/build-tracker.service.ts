@@ -1,15 +1,34 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { DataService } from '../data.service';
+import type { ParsedItem } from '../item-parser';
 import { LogWatcherService } from '../log-watcher.service';
-import { parseBuildFile, SAMPLE_GRENADES_BUILD, type ParsedBuildGuide, type PoE2BuildFile } from './build-file';
+import {
+  createEmptyBuildProfile,
+  createSkillFromGemName,
+  parseBuildFile,
+  SAMPLE_GRENADES_BUILD,
+  type AffixTarget,
+  type DefenseType,
+  type ParsedBuildGuide,
+  type ParsedBuildSkill,
+  type PoE2BuildFile,
+} from './build-file';
+import { matchItemToSlot, type GearMatchResult } from './gear-matcher';
 import { validateSkillSetup, type BuildValidationReport } from './support-validator';
 
 export type SlotStatus = 'missing' | 'searching' | 'equipped' | 'bis';
+
+export interface CustomSlotModel {
+  baseName: string;
+  defenseType: DefenseType;
+  affixTargets: AffixTarget[];
+}
 
 export interface SlotProgress {
   status: SlotStatus;
   equippedSummary?: string;
   lastScore?: number;
+  equippedItem?: ParsedItem;
 }
 
 export interface TrackedBuild {
@@ -17,6 +36,19 @@ export interface TrackedBuild {
   raw: PoE2BuildFile;
   parsed: ParsedBuildGuide;
   slots: Record<string, SlotProgress>;
+  customModels: Record<string, CustomSlotModel>;
+  customSkills: ParsedBuildSkill[];
+  allocatedSupports: Record<string, string[]>;
+  equippedMatches: Record<string, GearMatchResult | undefined>;
+  updatedAt: number;
+}
+
+interface StoredBuild {
+  id: string;
+  raw: PoE2BuildFile;
+  slots: Record<string, SlotProgress>;
+  customModels?: Record<string, CustomSlotModel>;
+  customSkills?: ParsedBuildSkill[];
   allocatedSupports: Record<string, string[]>;
   updatedAt: number;
 }
@@ -24,13 +56,7 @@ export interface TrackedBuild {
 interface StoredState {
   activeId: string | null;
   manualLevel: number | null;
-  builds: {
-    id: string;
-    raw: PoE2BuildFile;
-    slots: Record<string, SlotProgress>;
-    allocatedSupports: Record<string, string[]>;
-    updatedAt: number;
-  }[];
+  builds: StoredBuild[];
 }
 
 const STORAGE_KEY = 'gde.buildTracker.v1';
@@ -44,10 +70,49 @@ export class BuildTrackerService {
 
   readonly builds = computed<TrackedBuild[]>(() => {
     const gems = this.data.gems();
-    return this.state().builds.map((b) => ({
-      ...b,
-      parsed: parseBuildFile(b.raw, gems, b.id)!,
-    })).filter((b) => !!b.parsed);
+    return this.state()
+      .builds.map((b) => {
+        const parsed = parseBuildFile(b.raw, gems, b.id);
+        if (!parsed) return null;
+        const customModels = b.customModels ?? {};
+        const customSkills = b.customSkills ?? [];
+
+        // Aplica modelos customizados sobre os slots do .build
+        const mergedSlots = parsed.slots.map((s) => {
+          const cm = customModels[s.key];
+          if (!cm) return s;
+          return {
+            ...s,
+            baseName: cm.baseName,
+            defenseType: cm.defenseType,
+            affixTargets: cm.affixTargets,
+            targetMods: cm.affixTargets.map((a) => a.text),
+          };
+        });
+
+        const mergedParsed: ParsedBuildGuide = {
+          ...parsed,
+          slots: mergedSlots,
+          skills: [...parsed.skills, ...customSkills],
+        };
+
+        const equippedMatches: Record<string, GearMatchResult | undefined> = {};
+        for (const s of mergedSlots) {
+          const eqItem = b.slots[s.key]?.equippedItem;
+          if (eqItem) {
+            equippedMatches[s.key] = matchItemToSlot(eqItem, s);
+          }
+        }
+
+        return {
+          ...b,
+          customModels,
+          customSkills,
+          parsed: mergedParsed,
+          equippedMatches,
+        };
+      })
+      .filter((b): b is TrackedBuild => b !== null);
   });
 
   readonly activeId = computed(() => this.state().activeId);
@@ -68,7 +133,11 @@ export class BuildTrackerService {
   readonly validation = computed<BuildValidationReport | null>(() => {
     const b = this.activeBuild();
     if (!b) return null;
-    return validateSkillSetup(b.parsed.skills, b.allocatedSupports, b.parsed.ascendancyId, this.playerLevel(), this.data.gems());
+    const equippedItems: Record<string, ParsedItem | undefined> = {};
+    for (const [k, v] of Object.entries(b.slots)) {
+      if (v.equippedItem) equippedItems[k] = v.equippedItem;
+    }
+    return validateSkillSetup(b.parsed.skills, b.allocatedSupports, b.parsed.ascendancyId, this.playerLevel(), this.data.gems(), equippedItems);
   });
 
   readonly gearProgress = computed(() => {
@@ -99,11 +168,13 @@ export class BuildTrackerService {
     if (!parsed) {
       return { ok: false, error: 'invalid' };
     }
-    const entry = {
+    const entry: StoredBuild = {
       id: parsed.id,
       raw: raw as PoE2BuildFile,
-      slots: {} as Record<string, SlotProgress>,
-      allocatedSupports: {} as Record<string, string[]>,
+      slots: {},
+      customModels: {},
+      customSkills: [],
+      allocatedSupports: {},
       updatedAt: Date.now(),
     };
     this.state.update((s) => ({
@@ -112,6 +183,11 @@ export class BuildTrackerService {
       builds: [entry, ...s.builds.filter((x) => x.id !== entry.id)].slice(0, 15),
     }));
     return { ok: true, build: this.activeBuild() ?? undefined };
+  }
+
+  createBlankProfile(name: string): void {
+    const raw = createEmptyBuildProfile(name);
+    this.importJson(raw);
   }
 
   loadSample(): void {
@@ -140,6 +216,16 @@ export class BuildTrackerService {
     this.state.update((s) => ({ ...s, manualLevel: clean }));
   }
 
+  updateSlotModel(slotKey: string, model: CustomSlotModel): void {
+    const b = this.activeBuild();
+    if (!b) return;
+    this.updateBuild(b.id, (cur) => ({
+      ...cur,
+      customModels: { ...(cur.customModels ?? {}), [slotKey]: model },
+      updatedAt: Date.now(),
+    }));
+  }
+
   setSlotStatus(slotKey: string, status: SlotStatus, equippedSummary?: string, lastScore?: number): void {
     const b = this.activeBuild();
     if (!b) return;
@@ -148,11 +234,67 @@ export class BuildTrackerService {
       slots: {
         ...cur.slots,
         [slotKey]: {
+          ...cur.slots[slotKey],
           status,
           equippedSummary: equippedSummary ?? cur.slots[slotKey]?.equippedSummary,
           lastScore: lastScore ?? cur.slots[slotKey]?.lastScore,
         },
       },
+      updatedAt: Date.now(),
+    }));
+  }
+
+  equipParsedItem(slotKey: string, item: ParsedItem): void {
+    const b = this.activeBuild();
+    if (!b) return;
+    const slot = b.parsed.slots.find((s) => s.key === slotKey);
+    const match = slot ? matchItemToSlot(item, slot) : undefined;
+    const summary = match
+      ? `${match.itemName} (${match.matchedCount}/${match.totalTargets} mods · ${match.score}%)`
+      : item.name || item.base;
+    const status: SlotStatus = match && match.score >= 85 ? 'bis' : 'equipped';
+
+    this.updateBuild(b.id, (cur) => ({
+      ...cur,
+      slots: {
+        ...cur.slots,
+        [slotKey]: {
+          status,
+          equippedSummary: summary,
+          lastScore: match?.score,
+          equippedItem: item,
+        },
+      },
+      updatedAt: Date.now(),
+    }));
+  }
+
+  clearEquippedItem(slotKey: string): void {
+    const b = this.activeBuild();
+    if (!b) return;
+    this.updateBuild(b.id, (cur) => ({
+      ...cur,
+      slots: {
+        ...cur.slots,
+        [slotKey]: {
+          status: 'missing',
+        },
+      },
+      updatedAt: Date.now(),
+    }));
+  }
+
+  addSkillGroup(gemName: string): void {
+    const clean = gemName.trim();
+    if (!clean) return;
+    const b = this.activeBuild();
+    if (!b) return;
+    if (b.parsed.skills.some((s) => s.name.toLowerCase() === clean.toLowerCase())) return;
+    const sk = createSkillFromGemName(clean, this.data.gems());
+    this.updateBuild(b.id, (cur) => ({
+      ...cur,
+      customSkills: [...(cur.customSkills ?? []), sk],
+      allocatedSupports: { ...cur.allocatedSupports, [sk.id]: [] },
       updatedAt: Date.now(),
     }));
   }
@@ -211,7 +353,7 @@ export class BuildTrackerService {
     }));
   }
 
-  private updateBuild(id: string, fn: (b: StoredState['builds'][number]) => StoredState['builds'][number]): void {
+  private updateBuild(id: string, fn: (b: StoredBuild) => StoredBuild): void {
     this.state.update((s) => ({
       ...s,
       builds: s.builds.map((b) => (b.id === id ? fn(b) : b)),

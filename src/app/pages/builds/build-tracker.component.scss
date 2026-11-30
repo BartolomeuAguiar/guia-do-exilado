@@ -765,3 +765,224 @@
   font-size: var(--fs-sm);
   color: var(--muted);
 }
+
+.slot-actions {
+  flex-wrap: wrap;
+}
+
+.def-badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(156, 192, 240, 0.14);
+  color: var(--blue);
+  font-size: var(--fs-xs);
+}
+
+.aff-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 5px;
+  margin-right: 6px;
+  border-radius: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: var(--panel-2);
+  color: var(--muted);
+  &.prefix {
+    background: rgba(194, 122, 67, 0.22);
+    color: var(--copper-2);
+  }
+  &.suffix {
+    background: rgba(156, 192, 240, 0.2);
+    color: var(--blue);
+  }
+}
+
+.no-model {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.equipped-box {
+  background: rgba(127, 209, 139, 0.08);
+  border: 1px solid rgba(127, 209, 139, 0.3);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  .eq-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-xs);
+    color: var(--text);
+    .eq-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .eq-clear {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0 4px;
+      &:hover {
+        color: var(--danger);
+      }
+    }
+  }
+  .eq-affixes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+    .open-slots {
+      color: var(--edge);
+    }
+  }
+}
+
+.model-editor {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  .me-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      small {
+        font-size: var(--fs-xs);
+        color: var(--muted);
+      }
+      input,
+      select {
+        padding: 5px 8px;
+        font-size: var(--fs-xs);
+      }
+    }
+  }
+  .me-affixes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    small {
+      font-size: var(--fs-xs);
+      color: var(--muted);
+    }
+  }
+  .me-aff-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--panel-2);
+    font-size: var(--fs-xs);
+    span:nth-child(2) {
+      flex: 1;
+    }
+    button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      &:hover {
+        color: var(--danger);
+      }
+    }
+  }
+  .me-add {
+    display: flex;
+    gap: 6px;
+    select,
+    input {
+      padding: 5px 8px;
+      font-size: var(--fs-xs);
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+  .me-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .preset-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+    cursor: pointer;
+    &:hover {
+      border-color: var(--copper);
+    }
+  }
+  .me-actions {
+    display: flex;
+    gap: 8px;
+  }
+}
+
+.cres-scores {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  .delta {
+    font-size: var(--fs-xs);
+    color: var(--muted);
+    &.pos {
+      color: var(--ok);
+    }
+    &.neg {
+      color: var(--danger);
+    }
+  }
+}
+
+.diff-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: var(--fs-xs);
+  .gained {
+    color: var(--ok);
+  }
+  .lost {
+    color: var(--danger);
+  }
+}
+
+.add-skill-bar {
+  display: flex;
+  gap: 8px;
+  input {
+    flex: 1;
+    max-width: 420px;
+    padding: 7px 12px;
+    font-size: var(--fs-sm);
+  }
+}
