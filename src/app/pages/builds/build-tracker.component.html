@@ -1,0 +1,382 @@
+<div class="tracker">
+  <!-- Barra superior: importar .build ou trocar de build salva -->
+  <div class="tbar">
+    <div class="tbar-left">
+      @if (tracker.builds().length) {
+        <select class="bselect" [value]="tracker.activeBuild()?.id ?? ''" (change)="tracker.selectBuild($any($event.target).value)">
+          @for (b of tracker.builds(); track b.id) {
+            <option [value]="b.id">{{ b.parsed.name }}@if (b.parsed.author) { ({{ b.parsed.author }}) }</option>
+          }
+        </select>
+      }
+      <label class="tbtn primary">
+        <app-icon name="folder" [size]="16" />
+        <span>{{ 'tracker.importFile' | t }}</span>
+        <input type="file" accept=".build,.json" hidden (change)="onFileSelected($event)" />
+      </label>
+      <button type="button" class="tbtn" (click)="showPasteModal.set(!showPasteModal())">
+        <app-icon name="copy" [size]="16" />
+        <span>{{ 'tracker.pasteJson' | t }}</span>
+      </button>
+      <button type="button" class="tbtn ghost" (click)="tracker.loadSample()">
+        <app-icon name="spark" [size]="16" />
+        <span>{{ 'tracker.loadSample' | t }}</span>
+      </button>
+    </div>
+
+    @if (tracker.activeBuild(); as active) {
+      <div class="tbar-right">
+        <label class="lvl-box" [title]="'tracker.levelHint' | t">
+          <span>{{ 'tracker.level' | t }}</span>
+          <input type="number" min="1" max="100" [value]="tracker.playerLevel() ?? ''" placeholder="—" (input)="onLevelInput($event)" />
+          @if (tracker.manualLevel() !== null) {
+            <button type="button" class="lvl-reset" (click)="tracker.setManualLevel(null)" title="Auto">×</button>
+          }
+        </label>
+        @if (active.parsed.link) {
+          <button type="button" class="tbtn" (click)="openExternal(active.parsed.link)">
+            <app-icon name="route" [size]="16" />
+            <span>{{ 'tracker.openGuide' | t }} ↗</span>
+          </button>
+        }
+        <button type="button" class="tbtn danger-ghost" (click)="tracker.removeBuild(active.id)" [title]="'tracker.remove' | t">
+          <app-icon name="trash" [size]="16" />
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (showPasteModal()) {
+    <div class="paste-box">
+      <p>{{ 'tracker.pasteHint' | t }}</p>
+      <textarea rows="5" [value]="pasteJsonText()" (input)="pasteJsonText.set($any($event.target).value)" [placeholder]="'tracker.pastePlaceholder' | t"></textarea>
+      @if (importError()) {
+        <p class="err">{{ importError() }}</p>
+      }
+      <div class="paste-actions">
+        <button type="button" class="tbtn primary" (click)="importPastedJson()">{{ 'tracker.importConfirm' | t }}</button>
+        <button type="button" class="tbtn" (click)="showPasteModal.set(false)">{{ 'tools.cancel' | t }}</button>
+      </div>
+    </div>
+  }
+
+  @if (!tracker.activeBuild()) {
+    <div class="empty-state">
+      <app-icon name="gem" [size]="44" [stroke]="1.2" />
+      <h2>{{ 'tracker.emptyTitle' | t }}</h2>
+      <p>{{ 'tracker.emptyDesc' | t }}</p>
+      <div class="empty-actions">
+        <label class="tbtn primary">
+          <app-icon name="folder" [size]="16" />
+          <span>{{ 'tracker.importFile' | t }}</span>
+          <input type="file" accept=".build,.json" hidden (change)="onFileSelected($event)" />
+        </label>
+        <button type="button" class="tbtn" (click)="tracker.loadSample()">
+          <app-icon name="spark" [size]="16" />
+          <span>{{ 'tracker.loadSample' | t }}</span>
+        </button>
+      </div>
+    </div>
+  } @else {
+    @let active = tracker.activeBuild()!;
+    @let val = tracker.validation()!;
+    @let gear = tracker.gearProgress();
+
+    <!-- Cabeçalho da build + KPIs -->
+    <div class="summary-bar">
+      <div class="bmeta">
+        <span class="bclass">{{ active.parsed.className || 'PoE 2' }}@if (active.parsed.ascendancyName) { · {{ active.parsed.ascendancyName }} }</span>
+        <h1>{{ active.parsed.name }}</h1>
+        @if (active.parsed.author) {
+          <span class="bauthor">{{ 'builds.by' | t }} <b>{{ active.parsed.author }}</b></span>
+        }
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <small>{{ 'tracker.kpi.gear' | t }}</small>
+          <strong>{{ gear.done }}/{{ gear.total }}</strong>
+          <div class="bar"><i [style.width.%]="gear.pct"></i></div>
+        </div>
+        <div class="kpi">
+          <small>{{ 'tracker.kpi.supports' | t }}</small>
+          <strong>{{ val.totalAllocatedExpected }}/{{ val.totalExpectedSupports }}</strong>
+          <div class="bar"><i [style.width.%]="val.totalExpectedSupports ? (val.totalAllocatedExpected / val.totalExpectedSupports) * 100 : 0"></i></div>
+        </div>
+        <div class="kpi" [class.bad]="val.criticalCount > 0" [class.warn]="val.criticalCount === 0 && val.warnCount > 0" [class.ok]="val.criticalCount === 0 && val.warnCount === 0">
+          <small>{{ 'tracker.kpi.health' | t }}</small>
+          @if (val.criticalCount > 0) {
+            <strong>{{ val.criticalCount }} {{ 'tracker.kpi.critical' | t }}</strong>
+          } @else if (val.warnCount > 0) {
+            <strong>{{ val.warnCount }} {{ 'tracker.kpi.warn' | t }}</strong>
+          } @else {
+            <strong>{{ 'tracker.kpi.ok' | t }}</strong>
+          }
+        </div>
+        <div class="kpi">
+          <small>{{ 'tracker.kpi.passives' | t }}</small>
+          <strong>{{ active.parsed.passives.length }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sub-abas do Tracker -->
+    <div class="subtabs">
+      <button type="button" class="stab" [class.on]="section() === 'gear'" (click)="section.set('gear')">
+        <app-icon name="shield" [size]="16" />
+        <span>{{ 'tracker.tab.gear' | t }}</span>
+        <em>{{ gear.done }}/{{ gear.total }}</em>
+      </button>
+      <button type="button" class="stab" [class.on]="section() === 'skills'" (click)="section.set('skills')">
+        <app-icon name="gem" [size]="16" />
+        <span>{{ 'tracker.tab.skills' | t }}</span>
+        @if (val.criticalCount > 0) {
+          <em class="badge-bad">{{ val.criticalCount }}!</em>
+        } @else {
+          <em>{{ val.totalAllocatedExpected }}/{{ val.totalExpectedSupports }}</em>
+        }
+      </button>
+      <button type="button" class="stab" [class.on]="section() === 'passives'" (click)="section.set('passives')">
+        <app-icon name="branch" [size]="16" />
+        <span>{{ 'tracker.tab.passives' | t }}</span>
+        <em>{{ active.parsed.passives.length }}</em>
+      </button>
+    </div>
+
+    <!-- ===================== EQUIPAMENTO & BUSCA DE ITENS ===================== -->
+    @if (section() === 'gear') {
+      <div class="gear-grid">
+        @for (slot of active.parsed.slots; track slot.key) {
+          @let prog = active.slots[slot.key];
+          @let status = prog?.status ?? 'missing';
+          <div class="slot-card" [class]="'slot-card st-' + status">
+            <div class="slot-head">
+              <div>
+                <span class="slot-name">{{ slotLabel(slot) }}</span>
+                <span class="slot-lvl">Lv {{ slot.levelInterval[0] }}–{{ slot.levelInterval[1] }}</span>
+              </div>
+              <div class="status-pills">
+                <button type="button" class="pill" [class.on]="status === 'missing'" (click)="setStatus(slot.key, 'missing')">{{ 'tracker.st.missing' | t }}</button>
+                <button type="button" class="pill" [class.on]="status === 'searching'" (click)="setStatus(slot.key, 'searching')">{{ 'tracker.st.searching' | t }}</button>
+                <button type="button" class="pill ok" [class.on]="status === 'equipped'" (click)="setStatus(slot.key, 'equipped')">{{ 'tracker.st.equipped' | t }}</button>
+                <button type="button" class="pill bis" [class.on]="status === 'bis'" (click)="setStatus(slot.key, 'bis')">BiS</button>
+              </div>
+            </div>
+
+            @if (slot.baseName) {
+              <div class="slot-base">{{ slot.baseName }}</div>
+            }
+
+            @if (slot.targetMods.length) {
+              <ul class="mod-list">
+                @for (m of slot.targetMods; track m) {
+                  <li>{{ m }}</li>
+                }
+              </ul>
+            }
+
+            @if (prog?.equippedSummary) {
+              <div class="equipped-note">
+                <app-icon name="check" [size]="14" />
+                <span>{{ prog?.equippedSummary }}</span>
+              </div>
+            }
+
+            <div class="slot-actions">
+              <button type="button" class="tbtn small" (click)="openCompare(slot)">
+                <app-icon name="search" [size]="14" />
+                <span>{{ 'tracker.compareItem' | t }}</span>
+              </button>
+              <button type="button" class="tbtn small ghost" (click)="copyRegex(slot)">
+                <app-icon name="copy" [size]="14" />
+                <span>{{ copiedSlotKey() === slot.key ? ('tracker.copied' | t) : ('tracker.copyRegex' | t) }}</span>
+              </button>
+            </div>
+
+            @if (compareSlotKey() === slot.key) {
+              <div class="compare-panel">
+                <div class="compare-top">
+                  <span>{{ 'tracker.compareHint' | t }}</span>
+                  <button type="button" class="tbtn small" (click)="pasteFromClipboard(slot)">{{ 'tracker.pasteClip' | t }}</button>
+                </div>
+                <textarea rows="4" [value]="compareText()" (input)="runCompare(slot, $any($event.target).value)" [placeholder]="'tracker.comparePlaceholder' | t"></textarea>
+                @if (compareError()) {
+                  <p class="err">{{ compareError() }}</p>
+                }
+                @if (compareResult(); as res) {
+                  <div class="compare-res">
+                    <div class="cres-head">
+                      <strong>{{ res.itemName }}</strong>
+                      <span class="score" [class.good]="res.score >= 70" [class.mid]="res.score >= 40 && res.score < 70" [class.low]="res.score < 40">{{ res.score }}%</span>
+                    </div>
+                    <div class="cres-flags">
+                      <span [class.ok]="res.baseMatch" [class.bad]="!res.baseMatch">{{ res.baseMatch ? '✓' : '✗' }} {{ 'tracker.baseCheck' | t }}: {{ res.itemBase }}</span>
+                      @if (res.levelReq !== undefined) {
+                        <span [class.ok]="res.levelOk" [class.bad]="!res.levelOk">Lv {{ res.levelReq }}</span>
+                      }
+                    </div>
+                    <ul class="cres-mods">
+                      @for (d of res.details; track d.target) {
+                        <li [class.ok]="d.matched" [class.miss]="!d.matched">
+                          <span>{{ d.matched ? '✓' : '✗' }} {{ d.target }}</span>
+                          @if (d.foundText) {
+                            <small>→ {{ d.foundText }}</small>
+                          }
+                        </li>
+                      }
+                    </ul>
+                    <button type="button" class="tbtn primary small" (click)="equipCompared(slot)">
+                      <app-icon name="check" [size]="14" />
+                      <span>{{ 'tracker.markEquipped' | t }}</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ===================== HABILIDADES & GEMAS DE SUPORTE ===================== -->
+    @if (section() === 'skills') {
+      <div class="skills-wrap">
+        <!-- Painel de Diagnóstico de Dano -->
+        <div class="diag-panel" [class.has-crit]="val.criticalCount > 0" [class.has-warn]="val.criticalCount === 0 && val.warnCount > 0" [class.clean]="val.criticalCount === 0 && val.warnCount === 0">
+          <div class="diag-head">
+            <app-icon [name]="val.criticalCount > 0 ? 'skull' : val.warnCount > 0 ? 'info' : 'check'" [size]="20" />
+            <div>
+              <h3>{{ 'tracker.diag.title' | t }}</h3>
+              <p>
+                @if (val.criticalCount > 0) {
+                  {{ 'tracker.diag.critSummary' | t: { n: val.criticalCount } }}
+                } @else if (val.warnCount > 0) {
+                  {{ 'tracker.diag.warnSummary' | t: { n: val.warnCount } }}
+                } @else {
+                  {{ 'tracker.diag.clean' | t }}
+                }
+              </p>
+            </div>
+            <div class="attr-pills">
+              <span class="attr str">STR {{ val.attrTotals.str }}</span>
+              <span class="attr dex">DEX {{ val.attrTotals.dex }}</span>
+              <span class="attr int">INT {{ val.attrTotals.int }}</span>
+            </div>
+          </div>
+
+          @if (val.issues.length) {
+            <div class="issue-list">
+              @for (iss of val.issues; track $index) {
+                <div class="issue" [class]="'issue ' + iss.severity">
+                  <span class="sev">{{ iss.severity === 'critical' ? 'CRÍTICO' : iss.severity === 'warn' ? 'AVISO' : 'INFO' }}</span>
+                  <div>
+                    <strong>{{ i18n.lang() === 'en' ? iss.titleEn : iss.titlePt }}</strong>
+                    <p>{{ i18n.lang() === 'en' ? iss.detailEn : iss.detailPt }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <datalist id="gde-support-gems">
+          @for (g of supportGemNames(); track g) {
+            <option [value]="g"></option>
+          }
+        </datalist>
+
+        <!-- Grupos de Skills -->
+        <div class="skill-groups">
+          @for (grp of val.groups; track grp.skill.id) {
+            <div class="skill-card" [class.blocked]="grp.levelBlocked">
+              <div class="sk-head">
+                <div class="sk-title">
+                  <span class="attr-dot" [class]="'attr-dot ' + grp.skill.attr">{{ grp.skill.attr !== 'none' ? grp.skill.attr.toUpperCase() : 'GEM' }}</span>
+                  <h3>{{ grp.skill.name }}</h3>
+                  @if (grp.skill.levelInterval) {
+                    <span class="lvl-tag" [class.warn]="grp.levelBlocked">Lv {{ grp.skill.levelInterval[0] }}+</span>
+                  }
+                </div>
+                <div class="sk-actions">
+                  @if (grp.skill.supports.length) {
+                    <button type="button" class="tbtn small" (click)="tracker.markAllRecommendedSupports(grp.skill.id)">{{ 'tracker.markAll' | t }}</button>
+                    <button type="button" class="tbtn small ghost" (click)="tracker.clearSkillSupports(grp.skill.id)">{{ 'tracker.clearGems' | t }}</button>
+                  }
+                </div>
+              </div>
+
+              @if (grp.skill.supports.length) {
+                <div class="gem-chips">
+                  @for (sup of grp.skill.supports; track sup.id) {
+                    @let on = isSupportAllocated(grp.allocatedSupports, sup.name);
+                    <button type="button" class="gem-chip" [class.on]="on" [class]="'gem-chip ' + sup.attr + (on ? ' on' : '')" (click)="tracker.toggleSupport(grp.skill.id, sup.name)">
+                      <span class="chk">{{ on ? '✓' : '+' }}</span>
+                      <span>{{ sup.name }}</span>
+                    </button>
+                  }
+                </div>
+              } @else {
+                <p class="no-sup">{{ 'tracker.noSupports' | t }}</p>
+              }
+
+              @if (grp.extraSupports.length) {
+                <div class="extra-gems">
+                  <small>{{ 'tracker.extraGems' | t }}:</small>
+                  @for (ex of grp.extraSupports; track ex) {
+                    <button type="button" class="gem-chip extra on" (click)="tracker.toggleSupport(grp.skill.id, ex)">
+                      <span>{{ ex }}</span>
+                      <span class="chk">×</span>
+                    </button>
+                  }
+                </div>
+              }
+
+              <div class="add-gem">
+                <input
+                  type="text"
+                  list="gde-support-gems"
+                  [value]="customGemInput()[grp.skill.id] ?? ''"
+                  (input)="setCustomInput(grp.skill.id, $any($event.target).value)"
+                  (keydown.enter)="addCustomSupport(grp.skill.id)"
+                  [placeholder]="'tracker.testGemPlaceholder' | t"
+                />
+                <button type="button" class="tbtn small" (click)="addCustomSupport(grp.skill.id)">{{ 'tracker.testGemBtn' | t }}</button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ===================== PASSIVAS ===================== -->
+    @if (section() === 'passives') {
+      <div class="passives-panel">
+        <div class="pas-stats">
+          <div class="pstat">
+            <small>{{ 'tracker.pas.total' | t }}</small>
+            <strong>{{ active.parsed.passives.length }}</strong>
+          </div>
+          <div class="pstat">
+            <small>{{ 'tracker.pas.asc' | t }}</small>
+            <strong>{{ active.parsed.ascendancyNodes.length }}</strong>
+          </div>
+          <div class="pstat">
+            <small>{{ 'tracker.pas.jewels' | t }}</small>
+            <strong>{{ active.parsed.jewelSlots }}</strong>
+          </div>
+        </div>
+        @if (active.parsed.keystones.length) {
+          <div class="keystones">
+            <h4>Keystones</h4>
+            <div class="ks-list">
+              @for (ks of active.parsed.keystones; track ks) {
+                <span class="ks-tag">{{ ks }}</span>
+              }
+            </div>
+          </div>
+        }
+        <p class="pas-note">{{ 'tracker.pas.note' | t }}</p>
+      </div>
+    }
+  }
+</div>

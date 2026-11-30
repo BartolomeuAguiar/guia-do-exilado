@@ -1,5 +1,16 @@
 <div class="builds-body">
-  @if (!build()) {
+  <div class="mode-tabs">
+    <button type="button" class="chip" [class.on]="mode() === 'library'" (click)="mode.set('library')">
+      <app-icon name="library" [size]="16" /> {{ 'builds.tab.library' | t }}
+    </button>
+    <button type="button" class="chip" [class.on]="mode() === 'tracker'" (click)="mode.set('tracker')">
+      <app-icon name="gem" [size]="16" /> {{ 'builds.tab.tracker' | t }}
+    </button>
+  </div>
+
+  @if (mode() === 'tracker') {
+    <app-build-tracker />
+  } @else if (!build()) {
     <!-- ===================== Biblioteca ===================== -->
     <div class="search">
       <app-icon name="search" [size]="20" />

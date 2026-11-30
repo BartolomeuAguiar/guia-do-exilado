@@ -4,6 +4,7 @@ import { TWITCH_PATH, YOUTUBE_PATH } from '../../core/brand-paths';
 import { BuildsService, type BuildEntry, type BuildPurpose, type ContentLang } from '../../core/builds/builds.service';
 import { TPipe } from '../../core/i18n/i18n';
 import { IconComponent } from '../../shared/icon.component';
+import { BuildTrackerComponent } from './build-tracker.component';
 
 /** Minúsculas e sem acentos, para a busca. */
 const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -21,12 +22,11 @@ const CLASS_ICON: Record<string, string> = {
 };
 
 /**
- * Aba Builds: biblioteca de builds de criadores de conteúdo (busca, classe, ascendência, finalidade, idioma e favoritas) e uma
- * página de detalhes com os links do criador. Não ensina a montar a build: leva o jogador ao conteúdo de quem a criou.
+ * Aba Builds: biblioteca de builds de criadores de conteúdo e Build Tracker (acompanhamento de arquivos .build do PoE 2).
  */
 @Component({
   selector: 'app-builds',
-  imports: [TPipe, IconComponent],
+  imports: [TPipe, IconComponent, BuildTrackerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './builds.component.html',
   styleUrl: './builds.component.scss',
@@ -36,6 +36,7 @@ export class BuildsComponent {
   protected readonly twitchPath = TWITCH_PATH;
   protected readonly youtubePath = YOUTUBE_PATH;
 
+  protected readonly mode = signal<'library' | 'tracker'>('library');
   protected readonly query = signal('');
   protected readonly cls = signal('');
   protected readonly asc = signal('');

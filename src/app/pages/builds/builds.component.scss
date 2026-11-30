@@ -5,6 +5,12 @@
   padding: 18px var(--page-x) 40px;
 }
 
+.mode-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
 /* Fichas e botões */
 .chip {
   display: inline-flex;
