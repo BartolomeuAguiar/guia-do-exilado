@@ -3,9 +3,9 @@ import type { Listing, NumFilter, PricePlan, RarityOption, StatFilter } from '..
 const STATUS: Record<Listing, string> = { securable: 'securable', available: 'available', online: 'online', any: 'any' };
 
 export function statIds(s: StatFilter): string[] {
-  const ids = [s.tradeId, s.localId];
-  if (s.anyOrigin && s.alt) ids.push(s.alt, s.altLocal);
-  return ids.filter((id): id is string => !!id);
+  const ids = [s.tradeId, s.localId, ...(s.twins ?? [])];
+  if (s.anyOrigin && s.alt) ids.push(s.alt, s.altLocal, ...(s.altTwins ?? []));
+  return [...new Set(ids.filter((id): id is string => !!id))];
 }
 
 // Like EE2: with the rarity choice off, uniques still stay out of a normal, magic or rare item's search.
@@ -92,7 +92,10 @@ export function buildSearchQuery(plan: PricePlan, listing: Listing, currencyOpti
       // Simplified search: one id only, the normal version (most listings have it), local on weapons and armour.
       const base = s.anyOrigin && s.alt ? s.alt : s.tradeId;
       const local = s.anyOrigin && s.alt ? s.altLocal : s.localId;
-      list.push({ id: s.preferLocal && local ? local : base, value, disabled: false });
+      const twins = (s.anyOrigin && s.alt ? s.altTwins : s.twins) ?? [];
+      // Twins stay together even here: only one of them is this item's kind (focus, staff or wand).
+      if (twins.length) (query['stats'] as unknown[]).push({ type: 'count', value: { min: 1 }, filters: [base, ...twins].map((id) => ({ id, value, disabled: false })) });
+      else list.push({ id: s.preferLocal && local ? local : base, value, disabled: false });
     }
     else if (s.kind === 'prop') set('equipment_filters', s.propKey!, value);
     else set('map_filters', s.propKey!, value);

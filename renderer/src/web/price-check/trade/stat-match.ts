@@ -1,4 +1,6 @@
 import { FIXED_STATS, LOCAL_TWINS } from './fixed-stats';
+import { STAT_WORDINGS, type StatWording, type StatWordingOption } from './stat-wordings';
+import { isEe2Category } from '../filters/item-classes';
 
 // Ways an item line can be written on the trade site: numbers as "#", fixed numbers kept, and the game's alternate wordings.
 export interface StatCandidate {
@@ -113,4 +115,75 @@ export function addStatEntry(byType: Map<string, TradeStatRef>, type: string, en
     byType.set(type, entry);
     localById.set(entry.id, prev.id);
   }
+}
+
+// The item the line comes from: EE2 picks between ids that share a text by its category, rarity or unique name.
+export interface StatContext {
+  itemClass: string;
+  rarity: string;
+  name: string;
+}
+
+export interface StatHit {
+  id: string;
+  text: string;
+  type: string;
+  // Other ids searched together (EE2 "trivial-merge": the same mod on different item kinds).
+  twins?: string[];
+  negate?: boolean;
+  // Number the site wants for a game wording without one.
+  value?: number;
+}
+
+type Pick = (o: StatWordingOption) => boolean;
+
+function pickOption(w: StatWording, opts: StatWordingOption[], type: string, ctx: StatContext | undefined): StatWordingOption[] {
+  if (opts.length === 1) return opts;
+  if (!w.strat || w.strat === 'trivial-merge') return opts;
+  const first = (...tests: Pick[]): StatWordingOption[] => {
+    for (const t of tests) {
+      const hit = opts.find(t);
+      if (hit) return [hit];
+    }
+    return [];
+  };
+  const any: Pick = (o) => o.test === undefined;
+  const cls = ctx?.itemClass ?? '';
+  if (w.strat === 'with-ref') return first((o) => typeof o.test === 'string' && o.test === ctx?.name, any);
+  if (w.strat === 'only-type') return first((o) => typeof o.test === 'object' && type in o.test && isEe2Category(cls, o.test[type]), any);
+  if (w.strat === 'select') return first((o) => typeof o.test === 'string' && isEe2Category(cls, o.test), (o) => typeof o.test === 'string' && o.test === ctx?.rarity, any);
+  return first((o) => typeof o.test === 'string' && isEe2Category(cls, o.test), any);
+}
+
+// Like EE2 (stats.ndjson matchers): the game's own wording and, when the site has the text on several ids, the one for this item.
+export function findWording(key: string, types: string[], ctx: StatContext | undefined, siteText: (id: string) => string | undefined): StatHit | null {
+  const w = STAT_WORDINGS.get(key);
+  if (!w) return null;
+  for (const type of types) {
+    const opts = w.opts.filter((o) => o.ids[type]?.some((id) => siteText(id) !== undefined));
+    const picked = opts.length ? pickOption(w, opts, type, ctx) : [];
+    if (!picked.length) continue;
+    const ids = [...new Set(picked.flatMap((o) => o.ids[type].filter((id) => siteText(id) !== undefined)))];
+    const text = siteText(ids[0])!;
+    const value = picked[0].value !== undefined && text.includes('#') ? picked[0].value : undefined;
+    return { id: ids[0], text, type, twins: ids.length > 1 ? ids.slice(1) : undefined, negate: picked[0].negate === 1 || undefined, value };
+  }
+  return null;
+}
+
+export function lookupStat(index: StatIndex, siteText: (id: string) => string | undefined, key: string, types: string[], ctx?: StatContext): StatHit | null {
+  return findWording(key, types, ctx, siteText) ?? findStat(index, key, types);
+}
+
+// The item line as the site knows it: plain form first, then fixed numbers and the game's other wordings.
+export function matchLine(index: StatIndex, siteText: (id: string) => string | undefined, text: string, types: string[], ctx?: StatContext): { hit: StatHit; key: string; values: number[] } | null {
+  for (const c of statCandidates(text)) {
+    const hit = lookupStat(index, siteText, c.key, types, ctx);
+    if (!hit) continue;
+    const values = c.values.length || hit.value === undefined ? c.values : [hit.value];
+    // A game wording is keyed by the site's text, as the pseudo mods and the summing of equal mods expect.
+    const key = STAT_WORDINGS.has(c.key) ? tradeKey(hit.text) : c.key;
+    return { hit, key, values: hit.negate ? values.map((v) => -v) : values };
+  }
+  return null;
 }

@@ -74,7 +74,7 @@ function check(text) {
       for (const l of LISTINGS) checkQuery(`${preset}/${l}`, buildSearchQuery(p, l), false);
       const all = { ...p, stats: p.stats.map((s) => ({ ...s, enabled: !s.hidden })) };
       checkQuery(`${preset} tudo ligado`, buildSearchQuery(all, 'securable'), false);
-      checkQuery(`${preset} simples`, buildSearchQuery(all, 'securable', 'divine', true), true);
+      checkQuery(`${preset} simples`, buildSearchQuery(all, 'securable', 'divine', true), true, all);
       if (p.canToggleBase) {
         const other = { ...p, filters: { ...p.filters, byBase: !p.filters.byBase } };
         checkQuery(`${preset} base/categoria`, buildSearchQuery(other, 'online'), false);

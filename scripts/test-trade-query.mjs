@@ -244,10 +244,11 @@ if (!trade) {
           const full = buildSearchQuery(all, 'securable');
           const simple = buildSearchQuery(all, 'securable', 'divine', true);
           checkQuery(`${preset}/${range} tudo ligado`, full, false);
-          checkQuery(`${preset}/${range} simples`, simple, true);
+          checkQuery(`${preset}/${range} simples`, simple, true, all);
           const count = (q) => q.query.stats.reduce((n, g) => n + g.filters.length, 0);
           assert.ok(count(simple) <= count(full), 'a busca simples tem mais filtros que a normal');
-          assert.equal(simple.query.stats.length, 1);
+          const twinGroups = all.stats.filter((s) => s.enabled && s.kind === 'stat' && ((s.anyOrigin && s.alt ? s.altTwins : s.twins) ?? []).length).length;
+          assert.equal(simple.query.stats.length, 1 + twinGroups);
         }
       }
     });

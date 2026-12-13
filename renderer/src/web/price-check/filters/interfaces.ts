@@ -39,6 +39,9 @@ export interface StatFilter {
   // The item text is the same for local and global mods, so the search accepts either ("count" group, minimum 1).
   localId?: string;
   altLocal?: string;
+  // Same text on other ids the site keeps apart ("more Spell Damage" of foci, staves and wands): searched together.
+  twins?: string[];
+  altTwins?: string[];
   // Weapon or armour: the simplified search keeps the local version.
   preferLocal?: boolean;
   ranged?: boolean;

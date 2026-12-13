@@ -44,6 +44,58 @@ export const CLASS_TO_CATEGORY: Record<string, string> = {
   'Meta Gems': 'gem.metagem',
 };
 
+// EE2's ItemCategory for our item classes (its "test" when the trade site has one text on several ids).
+const EE2_CATEGORY: Record<string, string> = {
+  Helmets: 'Helmet',
+  'Body Armours': 'Body Armour',
+  Gloves: 'Gloves',
+  Boots: 'Boots',
+  Shields: 'Shield',
+  'Tower Shields': 'Tower Shield',
+  'Crest Shields': 'Crest Shield',
+  Targes: 'Targe',
+  Bucklers: 'Buckler',
+  Foci: 'Focus',
+  Quivers: 'Quiver',
+  Amulets: 'Amulet',
+  Rings: 'Ring',
+  Belts: 'Belt',
+  Wands: 'Wand',
+  Sceptres: 'Sceptre',
+  Staves: 'Staff',
+  Bows: 'Bow',
+  Crossbows: 'Crossbow',
+  'One Hand Maces': 'One Hand Mace',
+  'Two Hand Maces': 'Two Hand Mace',
+  Quarterstaves: 'Warstaff',
+  Spears: 'Spear',
+  Flails: 'Flail',
+  Daggers: 'Dagger',
+  Claws: 'Claw',
+  'One Hand Swords': 'One Hand Sword',
+  'Two Hand Swords': 'Two Hand Sword',
+  'One Hand Axes': 'One Hand Axe',
+  'Two Hand Axes': 'Two Hand Axe',
+  Talismans: 'Talisman',
+  Traps: 'TrapTool',
+  Jewels: 'Jewel',
+  'Life Flasks': 'Flask',
+  'Mana Flasks': 'Flask',
+  Charms: 'Charm',
+  Waystones: 'Waystone',
+  Relics: 'Relic',
+  Tablets: 'TowerAugment',
+};
+
+// Like EE2's testItemCategory: "WEAPON" and "ARMOUR" are groups (armour without quivers), the rest one category.
+export function isEe2Category(itemClass: string, expected: string): boolean {
+  const cls = canonicalClass(itemClass);
+  const cat = CLASS_TO_CATEGORY[cls] ?? '';
+  if (expected === 'WEAPON') return cat.startsWith('weapon.');
+  if (expected === 'ARMOUR') return cat.startsWith('armour.') && cat !== 'armour.quiver';
+  return EE2_CATEGORY[cls] === expected;
+}
+
 const AUG_CATEGORY: Record<string, string> = {
   Staves: 'Staff',
   Quarterstaves: 'Warstaff',
