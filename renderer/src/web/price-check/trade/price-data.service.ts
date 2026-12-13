@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { bridge } from '../../background/bridge';
-import { type StatIndex, findStat, statCandidates, tradeKey } from './stat-match';
+import { type StatIndex, addStatEntry, findStat, statCandidates, tradeKey } from './stat-match';
 
 // Downloaded by the main process and kept on disk for 12 h.
 interface RawStat {
@@ -90,7 +90,7 @@ export class PriceDataService {
         const key = tradeKey(e.text);
         let m = this.statByKey.get(key);
         if (!m) this.statByKey.set(key, (m = new Map()));
-        if (!m.has(g.id)) m.set(g.id, { id: e.id, text: e.text });
+        addStatEntry(m, g.id, { id: e.id, text: e.text }, this.localById);
         // "#% increased Attack Speed (Local)": the version found on weapons (and armour for defences); the global one is on other items.
         const local = / \(local\)$/i.exec(e.text);
         if (local) locals.push({ type: g.id, base: tradeKey(e.text.slice(0, local.index)), id: e.id });

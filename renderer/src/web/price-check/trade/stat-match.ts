@@ -1,3 +1,5 @@
+import { FIXED_STATS, LOCAL_TWINS } from './fixed-stats';
+
 // Ways an item line can be written on the trade site: numbers as "#", fixed numbers kept, and the game's alternate wordings.
 export interface StatCandidate {
   key: string;
@@ -88,5 +90,27 @@ export function statCandidates(text: string): StatCandidate[] {
       }
     }
   }
+  // Like EE2: wordings without a number ("inflict Bleeding") that the site lists with one ("+100% chance to inflict Bleeding").
+  const fixed = FIXED_STATS.get(text.replace(/\s+/g, ' ').trim().toLowerCase());
+  if (fixed && !seen.has(fixed[0])) out.push({ key: fixed[0], values: [fixed[1]] });
   return out;
+}
+
+export interface TradeStatRef {
+  id: string;
+  text: string;
+}
+
+// The site lists some local stats with the same text as the global one ("#% increased Critical Hit Chance"), in either order:
+// keeps the global one under the text and records its local twin.
+export function addStatEntry(byType: Map<string, TradeStatRef>, type: string, entry: TradeStatRef, localById: Map<string, string>): void {
+  const prev = byType.get(type);
+  if (!prev) return void byType.set(type, entry);
+  if (prev.id === entry.id) return;
+  const hash = (id: string) => id.slice(id.indexOf('.') + 1);
+  if (LOCAL_TWINS.get(hash(prev.id)) === hash(entry.id)) localById.set(prev.id, entry.id);
+  else if (LOCAL_TWINS.get(hash(entry.id)) === hash(prev.id)) {
+    byType.set(type, entry);
+    localById.set(entry.id, prev.id);
+  }
 }

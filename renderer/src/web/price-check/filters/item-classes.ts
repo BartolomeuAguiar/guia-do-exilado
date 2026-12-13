@@ -31,6 +31,7 @@ export const CLASS_TO_CATEGORY: Record<string, string> = {
   'One Hand Axes': 'weapon.oneaxe',
   'Two Hand Axes': 'weapon.twoaxe',
   Talismans: 'weapon.talisman',
+  Traps: 'weapon.trap',
   Jewels: 'jewel',
   'Life Flasks': 'flask.life',
   'Mana Flasks': 'flask.mana',
@@ -101,6 +102,7 @@ export const PDPS_CLASSES = new Set([
   'Crossbows',
   'Spears',
   'Flails',
+  'Traps',
 ]);
 
 // The minimum cannot be rounded to an integer.
@@ -109,7 +111,7 @@ export const DECIMAL_PROPS = new Set(['aps', 'crit', 'reload_time']);
 // More than this is "exceptional".
 export function baseRuneSockets(itemClass: string): number {
   if (
-    /^(Body Armours|Two Hand Axes|Two Hand Maces|Two Hand Swords|Crossbows|Bows|Quarterstaves|Staves|Talismans)$/.test(
+    /^(Body Armours|Two Hand Axes|Two Hand Maces|Two Hand Swords|Crossbows|Bows|Quarterstaves|Staves|Talismans|Traps)$/.test(
       itemClass,
     )
   )
