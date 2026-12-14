@@ -310,6 +310,7 @@ function browserFallback(): ExiladoBridge {
     price: {
       onShow: noop,
       size: () => {},
+      ready: () => {},
       close: () => {},
       pin: () => {},
       dragStart: () => {},
@@ -322,6 +323,7 @@ function browserFallback(): ExiladoBridge {
       leagues: async () => ({ ok: false, error: appOnly() }),
       data: async () => ({ ok: false, error: appOnly() }),
       statsPt: async () => ({ ok: false, error: appOnly() }),
+      openCheck: () => {},
       search: async () => ({ ok: false, error: appOnly() }),
       fetch: async () => ({ ok: false, error: appOnly() }),
       exchange: async () => ({ ok: false, error: appOnly() }),

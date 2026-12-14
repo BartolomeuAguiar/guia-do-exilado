@@ -60,7 +60,6 @@ export interface NumFilter {
 
 // 'any': no rarity filter at all (the player's choice).
 export type RarityOption = 'any' | 'normal' | 'magic' | 'rare' | 'nonunique' | 'unique';
-export const RARITY_OPTIONS: RarityOption[] = ['nonunique', 'normal', 'magic', 'rare', 'unique', 'any'];
 
 // Site "indexed" filter.
 export type ListedOption = '' | '1day' | '3days' | '1week' | '2weeks' | '1month' | '2months';
@@ -87,10 +86,14 @@ export interface ItemFilterState {
   gemSockets: NumFilter;
   // Unidentified rare/magic (1.0): the tier shown on the item.
   unidTier: NumFilter;
+  areaLevel: NumFilter;
+  // Unidentified unique: only unidentified copies (the name is not known yet).
+  unidentified?: boolean;
   // Only the maximum counts.
   reqLevel: NumFilter;
   corrupted: 'any' | 'yes' | 'no';
-  twiceCorrupted: 'any' | 'yes';
+  // 'no': corrupted once, twice corrupted copies stay out.
+  twiceCorrupted: 'any' | 'yes' | 'no';
   mirrored: 'any' | 'yes' | 'no';
   sanctified: 'any' | 'yes' | 'no';
   foil: 'any' | 'yes';
@@ -119,7 +122,8 @@ export interface PricePlan {
   foilItem?: boolean;
   gem: string | null;
   baseType: string | null;
-  bulk: { id: string; text: string; image: string; group: string; stack: number } | null;
+  // `minStock`: only sellers with at least the player's stack (off by default).
+  bulk: { id: string; text: string; image: string; group: string; stack: number; minStock: boolean } | null;
   filters: ItemFilterState;
   stats: StatFilter[];
   // `augCategory` is the equipment type for the rune editor.
@@ -132,6 +136,8 @@ export interface PricePlan {
   unmatched: string[];
   // Exact/broad search does not touch the minimums.
   fixedRange?: boolean;
+  // Cap on the exact/broad percentage (base preset and flasks 2%, relics 0).
+  maxRange?: number;
   // Twice corrupted: the price comes from the item type, mods stay out by default.
   statsIgnored?: boolean;
   preset: PricePreset;

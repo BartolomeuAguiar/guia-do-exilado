@@ -7,7 +7,7 @@ import { I18n } from '../i18n/i18n';
 import { ItemLangService } from '../item-check/item-lang.service';
 import { buildPlan } from './filters/create-plan';
 import { GameTextService } from './game-text.service';
-import type { ItemFilterState, Listing, PricePlan } from './filters/interfaces';
+import type { ItemFilterState, ListedOption, Listing, PricePlan } from './filters/interfaces';
 import { CATALYSTS, applyCatalyst, catalystAmounts, type CatalystType } from './item-editor/price-catalyst';
 import { socketedAugments } from './item-editor/price-extraction';
 import { PriceDataService, type AnointData, type Augment } from './trade/price-data.service';
@@ -37,7 +37,7 @@ export class PriceCheckState {
   readonly pinned = signal(false);
   readonly showHidden = signal(false);
   readonly collapsed = signal(false);
-  readonly dd = signal<'' | 'listing' | 'listed' | 'currency' | 'rarity'>('');
+  readonly dd = signal<'' | 'listing' | 'listed' | 'currency'>('');
   readonly totalCount = computed(() => this.plan()?.stats.length ?? 0);
   readonly anoints = signal<AnointData | null>(null);
 
@@ -207,11 +207,12 @@ export class PriceCheckState {
   // Set by the rarity selector, cleared for each new item.
   readonly rarityPicked = signal(false);
 
-  async search(): Promise<void> {
+  // `force`: a result option changed; it runs at once and the search still running is dropped.
+  async search(force = false): Promise<void> {
     const plan = this.plan();
     if (!plan) return;
     // A search is still running: what changed now is not in it, so the "search again" state stays on.
-    if (this.svc.busy()) {
+    if (this.svc.busy() && !force) {
       this.dirty.set(true);
       return;
     }
@@ -238,6 +239,29 @@ export class PriceCheckState {
   setCurrency(v: string): void {
     this.setFilter('currency', v);
     this.dd.set('');
+    void this.search(true);
+  }
+
+  setListed(v: ListedOption): void {
+    this.setFilter('listed', v);
+    this.dd.set('');
+    void this.search(true);
+  }
+
+  setListing(l: Listing): void {
+    this.listing.set(l);
+    this.dd.set('');
+    void this.search(true);
+  }
+
+  toggleMinStock(): void {
+    this.plan.update((p) => (p?.bulk ? { ...p, bulk: { ...p.bulk, minStock: !p.bulk.minStock } } : p));
+    void this.search(true);
+  }
+
+  // The site's protection wants a check in the browser before searches work again.
+  openCheck(): void {
+    bridge.price.openCheck();
   }
 
   openTrade(): void {

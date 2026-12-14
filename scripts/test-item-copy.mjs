@@ -44,7 +44,7 @@ async function test(name, fn) {
   console.log('ok -', name);
 }
 
-await test('compare: no copy while the letter is held, one clean Ctrl+Alt+C after release', async () => {
+await test('compare: no copy while the letter is held, one clean Ctrl+C after release', async () => {
   for (const k of [CTRL, SHIFT, C]) kb.down.add(k);
   let sent = 0;
   win32.copyItemAfterRelease('Ctrl+Shift+C', () => sent++, () => true);
@@ -93,7 +93,7 @@ await test("price expiring does not cancel compare's wait", async () => {
 });
 
 await test('compare right after another copy: still copies once the first one finishes', async () => {
-  win32.sendAdvancedCopy();
+  win32.sendItemCopy();
   let sent = 0;
   win32.copyItemAfterRelease('Ctrl+Shift+C', () => sent++, () => true);
   await sleep(450);
@@ -101,56 +101,43 @@ await test('compare right after another copy: still copies once the first one fi
   assert.equal(sent, 1);
 });
 
-await test('price with Ctrl+Alt held: only C is tapped', async () => {
-  kb.down.add(CTRL);
-  kb.down.add(ALT);
-  win32.copyItemForPrice('Ctrl+Alt+D');
-  assert.deepEqual(kb.sent, ['-68', `+${C}`, `-${C}`]);
-  await sleep(80);
-  assert.ok(kb.down.has(CTRL) && kb.down.has(ALT), 'player keys untouched');
-});
-
-await test('price Ctrl+Alt+D held through the copy: nothing extra, log says held and none let go early', async () => {
-  kb.down.add(CTRL);
-  kb.down.add(ALT);
+await test('locked price Ctrl+Alt+D: hotkey keys lifted, then a clean Ctrl+C with no Alt', async () => {
+  for (const k of [CTRL, ALT, 0x44]) kb.down.add(k);
   let rep = null;
-  win32.copyItemForPrice('Ctrl+Alt+D', (r) => (rep = r));
-  await sleep(90);
-  assert.deepEqual(kb.sent, ['-68', `+${C}`, `-${C}`]);
-  assert.deepEqual(rep, { held: ['ctrl', 'alt'], early: [] });
+  win32.copyItemForPrice('Ctrl+Alt+D', false, (r) => (rep = r));
+  assert.deepEqual(kb.sent, ['-68', `-${ALT}`, `-${CTRL}`, `+${CTRL}`, `+${C}`, `-${C}`]);
+  assert.ok(kb.down.has(CTRL), 'Ctrl still down right after C');
+  await sleep(30);
+  assert.ok(!kb.down.has(CTRL) && !kb.down.has(ALT), 'nothing left down');
+  assert.ok(!kb.sent.includes(`+${ALT}`), 'Alt never pressed');
+  assert.deepEqual(rep, { held: [], pressedCtrl: true });
 });
 
-await test('price Ctrl+Alt+D with Alt let go right away: Alt pressed again until the 50 ms end, then let go', async () => {
+await test('hold price Ctrl+D with Ctrl held (keep the held keys): only the letter lifted and C tapped', async () => {
   kb.down.add(CTRL);
-  kb.down.add(ALT);
   let rep = null;
-  win32.copyItemForPrice('Ctrl+Alt+D', (r) => (rep = r));
-  kb.down.delete(ALT);
-  await sleep(20);
-  assert.ok(kb.down.has(ALT), 'Alt held again for the game');
-  await sleep(70);
-  assert.ok(!kb.down.has(ALT), 'Alt let go at the end');
-  assert.ok(kb.down.has(CTRL), 'Ctrl still held by the player is untouched');
-  assert.equal(copies(), 1);
-  assert.deepEqual(rep, { held: ['ctrl', 'alt'], early: ['alt'] });
+  win32.copyItemForPrice('Ctrl+D', true, (r) => (rep = r));
+  assert.deepEqual(kb.sent, ['-68', `+${C}`, `-${C}`]);
+  await sleep(30);
+  assert.ok(kb.down.has(CTRL), 'player Ctrl untouched');
+  assert.deepEqual(rep, { held: ['ctrl'], pressedCtrl: false });
 });
 
-await test('price with only Ctrl held: Alt pressed for the copy and let go', async () => {
-  kb.down.add(CTRL);
-  win32.copyItemForPrice('Ctrl+D');
-  assert.ok(kb.down.has(ALT));
-  await sleep(80);
-  assert.ok(!kb.down.has(ALT));
+await test('hold price Ctrl+D with Ctrl already let go: Ctrl pressed for the copy and let go 10 ms later', async () => {
+  win32.copyItemForPrice('Ctrl+D', true);
+  assert.deepEqual(kb.sent, ['-68', `+${CTRL}`, `+${C}`, `-${C}`]);
+  await sleep(30);
+  assert.ok(!kb.down.has(CTRL));
   assert.equal(copies(), 1);
 });
 
-await test('price with a held Shift: Shift is lifted and never pressed back', async () => {
-  for (const k of [CTRL, SHIFT]) kb.down.add(k);
-  win32.copyItemForPrice('Ctrl+Shift+D');
-  await sleep(80);
-  assert.ok(kb.sent.indexOf(`-${SHIFT}`) < kb.sent.indexOf(`+${C}`), 'Shift lifted before the copy');
-  assert.ok(!kb.sent.includes(`+${SHIFT}`));
-  assert.equal(copies(), 1);
+await test('omnikey: one Ctrl+C, no Alt, Ctrl let go after', async () => {
+  assert.equal(win32.sendItemCopy(), true);
+  assert.equal(win32.sendItemCopy(), false, 'a repeat while busy is ignored');
+  assert.deepEqual(kb.sent, [`+${CTRL}`, `+${C}`, `-${C}`]);
+  await sleep(30);
+  assert.ok(!kb.down.has(CTRL));
+  assert.ok(!kb.sent.includes(`+${ALT}`));
 });
 
 console.log(`\n${passed} testes ok`);

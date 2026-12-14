@@ -675,8 +675,10 @@ export interface ExiladoCompareApi {
 }
 
 export interface ExiladoPriceApi {
-  onShow(cb: (p: { text: string; locked: boolean }) => void): Unsub;
+  // `token` comes back in ready() once the first search ended, so the window shows complete.
+  onShow(cb: (p: { text: string; locked: boolean; token: number; maxHeight?: number }) => void): Unsub;
   size(height: number): void;
+  ready(token: number): void;
   close(): void;
   pin(on: boolean): void;
   dragStart(): void;
@@ -693,6 +695,7 @@ export interface ExiladoPriceApi {
   ): Promise<PriceReply<{ list: { id: string; text: string }[]; suggested: string }>>;
   data(): Promise<PriceReply<{ stats: unknown[]; items: unknown[]; static: unknown[] }>>;
   statsPt(): Promise<PriceReply<{ stats: unknown[]; items: unknown[]; static: unknown[] }>>;
+  openCheck(): void;
   search(
     league: string,
     query: unknown,

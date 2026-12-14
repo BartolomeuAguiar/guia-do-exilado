@@ -11,7 +11,7 @@ const SEED_STRINGS: SavedString[] = [
 ];
 
 /** Config format version; goes up when a default changes and needs migration. */
-const CONFIG_VERSION = 20;
+const CONFIG_VERSION = 21;
 
 export const APP_SCALE_DEFAULT = 1;
 
@@ -43,7 +43,7 @@ const DEFAULT_CONFIG: AppConfig = {
   // --- slot: live ---
   live: { card: true, sound: true, volume: 0.6, pos: null, pinned: false },
 
-  price: { enabled: true, league: '', statRange: 10, exact: true, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', defaultAll: false },
+  price: { enabled: true, league: '', statRange: 10, exact: true, listing: 'securable', coreCurrency: 'exalted', showSeller: false, accountName: '', defaultAll: false, restoreClipboard: false },
   pob: { enabled: false, pobPath: '', activeProfileId: '', profiles: [], overlayPosition: 'cursor' },
   macros: {
     items: [
@@ -305,6 +305,11 @@ export class ConfigService {
       cfg = { ...cfg, version: 20, hotkeys: { ...cfg.hotkeys, openGuide: open === 'shift+space' ? '' : cfg.hotkeys.openGuide } };
       // Configs from before the welcome existed belong to players who already know the app.
       if (stored?.ui?.welcomed === undefined) cfg = { ...cfg, ui: { ...cfg.ui, welcomed: true } };
+      await bridge.config.set(cfg);
+    }
+    if ((cfg.version ?? 1) < 21) {
+      // v21: putting the clipboard back after a price check starts off, as an explicit choice.
+      cfg = { ...cfg, version: 21, price: { ...cfg.price, restoreClipboard: cfg.price.restoreClipboard === true } };
       await bridge.config.set(cfg);
     }
     if (!cfg.regex.seeded) {

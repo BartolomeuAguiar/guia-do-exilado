@@ -1,6 +1,6 @@
 'use strict';
 const { globalShortcut } = require('electron');
-const { foregroundInfo, sendAdvancedCopy, isKeyDown, keyRepeatDelayMs, vkOf } = require('../app/win32.cjs');
+const { foregroundInfo, sendItemCopy, isKeyDown, keyRepeatDelayMs, vkOf } = require('../app/win32.cjs');
 const { createPressGuard } = require('./one-press.cjs');
 const shared = require('../app/shared.cjs');
 const { dlog } = require('../app/debug-log.cjs');
@@ -36,7 +36,7 @@ const liveWindow = require('../windowing/live-window.cjs');
 // Windows repeats a held hotkey: each one runs once per press (ESC has its own hold logic).
 const pressGuard = createPressGuard({ isKeyDown, vkOf, repeatDelayMs: keyRepeatDelayMs });
 
-// Keys the app sends to the game itself: as a hotkey they would trigger it again on every copy or paste.
+// Keys the app sends to the game, and the game's own copy keys: as a hotkey they would trigger on every copy or paste.
 const SENT_KEYS = new Set(['ctrl+alt+c', 'ctrl+c', 'ctrl+v', 'ctrl+f', 'ctrl+a']);
 
 function tryRegister(accel, fn) {
@@ -141,12 +141,12 @@ function registerHotkeys() {
   const omnikey = hk.omnikey ?? 'Capslock';
   if (omnikey && shared.config?.itemInfo?.omnikey !== false) {
     const ok = bindFn(omnikey, () => {
-      // One player key = one Ctrl+Alt+C, only with PoE2 in front.
+      // One player key = one Ctrl+C, only with PoE2 in front.
       const fg = foregroundInfo();
       dlog('omnikey', { poeFocused: fg.poeFocused, cls: fg.className });
       if (!fg.poeFocused) return;
       shared.forceShowUntil = Date.now() + 1500;
-      sendAdvancedCopy();
+      sendItemCopy();
     });
     dlog('omnikey registrada', { key: omnikey, ok });
   }

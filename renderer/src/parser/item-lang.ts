@@ -196,6 +196,7 @@ export const LABELS: Record<string, string> = {
   'Classe do Item': 'Item Class',
   Raridade: 'Rarity',
   'Nível do Item': 'Item Level',
+  'Nível da Área': 'Area Level',
   'Nível da Pedra-guia': 'Waystone Tier',
   'Tamanho da Pilha': 'Stack Size',
   Encaixes: 'Sockets',
@@ -238,6 +239,7 @@ const FLAGS: Record<string, string> = {
   'Sem Identificação': 'Unidentified',
   'Não Identificado': 'Unidentified',
   Santificado: 'Sanctified',
+  'Não Modificável': 'Unmodifiable',
   'Item Rompido': 'Fractured Item',
 };
 

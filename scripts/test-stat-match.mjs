@@ -55,9 +55,16 @@ if (!fs.existsSync(dataFile)) {
   for (const file of fs.readdirSync(dir)) {
     const item = parseItem(fs.readFileSync(path.join(dir, file), 'utf8'));
     for (const mod of item.mods) {
-      for (const parts of mod.lines) {
-        const text = lineText(parts);
+      const texts = mod.lines.map(lineText);
+      for (let i = 0; i < texts.length; i++) {
+        const text = texts[i];
         checked++;
+        // Like the app: a mod split over several lines matches joined (up to 4 lines).
+        const joined = [4, 3, 2].find((n) => i + n <= texts.length && match(texts.slice(i, i + n).join('\n'), typesFor(mod)));
+        if (joined) {
+          i += joined - 1;
+          continue;
+        }
         if (!match(text, typesFor(mod))) {
           errors++;
           console.log(`ERRO: ${file}: linha não reconhecida "${text}"`);

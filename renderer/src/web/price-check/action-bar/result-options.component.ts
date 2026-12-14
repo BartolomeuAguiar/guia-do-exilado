@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TPipe } from '../../i18n/i18n';
-import { CURRENCY_OPTIONS, LISTED_OPTIONS, RARITY_OPTIONS, type ListedOption, type Listing, type PricePlan, type RarityOption } from '../filters/interfaces';
+import { CURRENCY_OPTIONS, LISTED_OPTIONS, type Listing } from '../filters/interfaces';
 import { PriceCheckState } from '../price-check.state';
-import { impliedRarity } from '../trade/pathofexile-trade';
 
 @Component({
   selector: 'app-result-options',
@@ -18,31 +17,7 @@ export class ResultOptionsComponent {
   protected readonly listedOptions = LISTED_OPTIONS;
   protected readonly currencyOptions = CURRENCY_OPTIONS;
 
-  protected readonly rarityOptions = RARITY_OPTIONS;
-
-  // Shows exactly what the search sends.
-  protected rarityShown(p: PricePlan): RarityOption {
-    return p.filters.rarity.enabled ? p.filters.rarity.value : impliedRarity(p);
-  }
-
-  protected setRarity(v: RarityOption): void {
-    this.state.setFilter('rarity', { enabled: true, value: v });
-    this.state.rarityPicked.set(true);
-    this.state.dd.set('');
-  }
-
-  protected toggleDd(which: 'listing' | 'listed' | 'currency' | 'rarity'): void {
+  protected toggleDd(which: 'listing' | 'listed' | 'currency'): void {
     this.state.dd.set(this.state.dd() === which ? '' : which);
-  }
-
-  protected setListed(v: ListedOption): void {
-    this.state.setFilter('listed', v);
-    this.state.dd.set('');
-  }
-
-  protected setListing(l: Listing): void {
-    this.state.listing.set(l);
-    this.state.dirty.set(true);
-    this.state.dd.set('');
   }
 }

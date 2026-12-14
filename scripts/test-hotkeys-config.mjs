@@ -233,7 +233,7 @@ const hotkeys = requireMain('shortcuts/hotkeys.cjs', {
   electron: { globalShortcut },
   real: ['app/shared.cjs', 'shortcuts/one-press.cjs', 'shortcuts/guide-keys.cjs'],
   stubs: {
-    'app/win32.cjs': { foregroundInfo: () => fg, sendAdvancedCopy: () => copies++, isKeyDown: () => false, keyRepeatDelayMs: () => 250, vkOf: (k) => (k ? 0x41 : 0) },
+    'app/win32.cjs': { foregroundInfo: () => fg, sendItemCopy: () => copies++, isKeyDown: () => false, keyRepeatDelayMs: () => 250, vkOf: (k) => (k ? 0x41 : 0) },
     'shortcuts/chat.cjs': { sendChatCommand: async () => undefined },
     'windowing/stash-window.cjs': { showStash: async () => undefined },
   },
@@ -327,7 +327,7 @@ for (const sent of ['Ctrl+Alt+C', 'ctrl + c', 'CTRL+V', 'Ctrl+A']) {
   ok(!r.keys.some((k) => k.toLowerCase().replace(/\s+/g, '') === sent.toLowerCase().replace(/\s+/g, '')), `main: ${sent} (tecla que o app manda) não vira atalho`);
 }
 {
-  // Omnikey on Caps Lock: one Ctrl+Alt+C per press, only with PoE2 in front.
+  // Omnikey on Caps Lock: one Ctrl+C per press, only with PoE2 in front.
   const r = run(base);
   ok(r.keys.includes('Capslock'), 'omnikey: Caps Lock registrado');
   const fn = registered.get('capslock').fn;

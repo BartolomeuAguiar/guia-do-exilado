@@ -74,6 +74,7 @@ export class PriceDataService {
   private baseTypes = new Set<string>();
   private augmentList: Promise<Augment[]> | null = null;
   private anointData: Promise<AnointData> | undefined;
+  private oilMap: Record<string, number[]> = {};
   private loading: Promise<string | null> | null = null;
 
   load(): Promise<string | null> {
@@ -123,8 +124,15 @@ export class PriceDataService {
         this.staticById.set(e.id, entry);
       }
     }
+    // The anoint rules of the price check read the oils synchronously.
+    this.oilMap = (await this.anoints()).map;
     this.loaded.set(true);
     return null;
+  }
+
+  // Oil indexes (data/anoints.json order) of an "Allocates ..." line; undefined when unknown.
+  oilsOf(text: string): number[] | undefined {
+    return this.oilMap[text.toLowerCase().trim()];
   }
 
   private readonly siteText = (id: string): string | undefined => this.textById.get(id);

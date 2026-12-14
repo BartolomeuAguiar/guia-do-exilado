@@ -128,6 +128,7 @@ export async function makePriceData(en) {
     }
   }
   const siteText = (id) => textById.get(id);
+  const oils = JSON.parse(read('renderer', 'public', 'data', 'anoints.json')).map;
   return {
     statId: (key, types, ctx) => lookupStat(statByKey, siteText, key, types, ctx),
     matchStat: (text, types, ctx) => matchLine(statByKey, siteText, text, types, ctx),
@@ -145,11 +146,12 @@ export async function makePriceData(en) {
     hasType: (base) => baseTypes.has(base.toLowerCase()),
     uniquesOf: (base) => uniqueByBase.get(base.toLowerCase()) ?? [],
     currency: (textOrId) => staticByText.get(textOrId.toLowerCase()) ?? staticById.get(textOrId),
+    oilsOf: (text) => oils[text.toLowerCase().trim()],
   };
 }
 
 // Data service with nothing loaded: every lookup misses.
-export const EMPTY_DATA = { statId: () => null, matchStat: () => null, localOf: () => undefined, optionStat: () => null, hasType: () => false, uniquesOf: () => [], currency: () => undefined };
+export const EMPTY_DATA = { statId: () => null, matchStat: () => null, localOf: () => undefined, optionStat: () => null, hasType: () => false, uniquesOf: () => [], currency: () => undefined, oilsOf: () => undefined };
 
 export const LISTINGS = ['securable', 'available', 'online', 'any'];
 const GROUPS = new Set(['type_filters', 'equipment_filters', 'req_filters', 'misc_filters', 'map_filters', 'trade_filters']);

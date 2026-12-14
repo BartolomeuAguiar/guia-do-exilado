@@ -5,6 +5,7 @@ const { app, net } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const tradeAuth = require('./trade-auth.cjs');
+const checkWindow = require('./trade-check-window.cjs');
 
 const GGG = 'https://www.pathofexile.com';
 const NINJA = 'https://poe.ninja';
@@ -53,10 +54,16 @@ class RateGate {
 
   waitMs() {
     const now = Date.now();
+    for (const r of this.rules) this.prune(r, now);
+    return this.peekMs(now);
+  }
+
+  // Same answer as waitMs() without touching any list.
+  peekMs(now = Date.now()) {
     let wait = Math.max(0, this.blockedUntil - now);
     for (const r of this.rules) {
-      this.prune(r, now);
-      if (r.hits.length >= r.max) wait = Math.max(wait, r.hits[r.hits.length - r.max] + r.period * 1000 - now);
+      const live = r.hits.filter((t) => now - t < r.period * 1000);
+      if (live.length >= r.max) wait = Math.max(wait, live[live.length - r.max] + r.period * 1000 - now);
     }
     return wait;
   }
@@ -131,6 +138,12 @@ class TradeClient {
     }
   }
 
+  // After the player passes the site check, failed loads are asked again right away.
+  forgetFailures() {
+    this.failures.clear();
+    this.leagueGuess = null;
+  }
+
   recentFailure(key) {
     const f = this.failures.get(key);
     return f && Date.now() - f.at < FAIL_TTL_MS ? f.err : null;
@@ -150,6 +163,14 @@ class TradeClient {
     this.cache.set(key, { at: Date.now(), value });
     if (this.cache.size > 300) this.cache.delete(this.cache.keys().next().value);
     return value;
+  }
+
+  // A search whose listing pages would have to wait is refused before it spends a search slot.
+  precheck(gates) {
+    const wait = Math.max(0, ...gates.map((name) => this.gates[name].peekMs()));
+    if (wait < MAX_WAIT_MS) return;
+    const s = Math.ceil(wait / 1000);
+    throw new TradeError(tr(`Aguarde ${s} s para pesquisar de novo.`, `Wait ${s} s before searching again.`), { retry: s });
   }
 
   async http(url, { method = 'GET', body, gate, fresh, maxWaitMs = MAX_WAIT_MS, forceAnonymous = false, requireLogin = false, headers = {} } = {}) {
@@ -179,9 +200,15 @@ class TradeClient {
     }
     let res;
     const t0 = Date.now();
-    const doFetch = signed ? (u, init) => tradeAuth.authSession().fetch(u, { ...init, credentials: 'include' }) : (u, init) => net.fetch(u, init);
-    // Same user agent as the login window (Cloudflare ties its pass to it).
-    const userAgent = signed ? tradeAuth.authSession().getUserAgent() : this.userAgent();
+    // Signed out, the trade site still gets the default session's cookies, so a Cloudflare pass from the check window counts.
+    const ggg = host !== 'poe.ninja';
+    const doFetch = signed
+      ? (u, init) => tradeAuth.authSession().fetch(u, { ...init, credentials: 'include' })
+      : ggg
+        ? (u, init) => checkWindow.siteSession().fetch(u, { ...init, credentials: 'include' })
+        : (u, init) => net.fetch(u, init);
+    // Same user agent as the login or check window (Cloudflare ties its pass to it).
+    const userAgent = signed ? tradeAuth.authSession().getUserAgent() : ggg ? checkWindow.siteUserAgent() : this.userAgent();
     try {
       res = await doFetch(url, {
         method,
@@ -218,8 +245,12 @@ class TradeClient {
     if (authExpired) tradeAuth.markExpired();
     else if (signed && res.status === 403) tradeAuth.markMaybeExpired();
     if (!res.ok || json === null) {
+      const blocked = res.status === 403 && json === null;
+      // Signed out, a check page can be passed by the player in the check window.
+      if (blocked && !signed && ggg)
+        throw new TradeError(tr('O site de trade pediu uma verificação. Abra a verificação, passe por ela e tente de novo.', 'The trade site asked for a check. Open the check, pass it and try again.'), { status: 403, blocked, code: 'blocked' });
       const msg = json?.error?.message || (res.status === 403 ? tr('O site de trade recusou o acesso (403).', 'The trade site refused access (403).') : tr(`Resposta inesperada do site (${res.status}).`, `Unexpected response from the site (${res.status}).`));
-      throw new TradeError(msg, { status: res.status, authExpired, blocked: res.status === 403 && json === null });
+      throw new TradeError(msg, { status: res.status, authExpired, blocked });
     }
     if (json.error) throw new TradeError(json.error.message || tr('Erro do site de trade.', 'Trade site error.'), { code: json.error.code });
     return json;
@@ -331,6 +362,8 @@ class TradeClient {
     const key = 'search:' + (opts.forceAnonymous ? 'anon:' : '') + league + JSON.stringify(query);
     const hit = this.cached(key, CACHE_TTL_MS);
     if (hit) return hit;
+    // Price check only: the upgrade search sets its own longer wait.
+    if (opts.maxWaitMs == null) this.precheck(['search', 'fetch']);
     const j = await this.httpOrAnonymous(`${GGG}/api/trade2/search/poe2/${encodeURIComponent(league)}`, {
       method: 'POST',
       body: query,
@@ -394,6 +427,7 @@ class TradeClient {
     const key = 'exchange:' + league + JSON.stringify(query);
     const hit = this.cached(key, CACHE_TTL_MS);
     if (hit) return hit;
+    this.precheck(['exchange']);
     const j = await this.httpOrAnonymous(`${GGG}/api/trade2/exchange/poe2/${encodeURIComponent(league)}`, { method: 'POST', body: query, gate: 'exchange' });
     const result = Array.isArray(j.result) ? j.result : Object.values(j.result || {});
     return this.remember(key, { id: j.id, total: j.total || 0, result });
@@ -686,4 +720,4 @@ class TradeClient {
   }
 }
 
-module.exports = { TradeClient, TradeError, LIVE_WAIT_MS };
+module.exports = { TradeClient, TradeError, RateGate, LIVE_WAIT_MS };

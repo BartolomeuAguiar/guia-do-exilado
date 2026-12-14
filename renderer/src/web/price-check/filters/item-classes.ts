@@ -182,6 +182,11 @@ export function ilvlCap(itemClass: string): number {
   return itemClass === 'Wands' || itemClass === 'Staves' ? 81 : itemClass === 'Relics' ? 80 : 82;
 }
 
+// Like EE2 (useful item level 1): the item level never sets the price of these.
+export function ilvlIrrelevant(itemClass: string): boolean {
+  return /^(Jewels|Tablets|Waystones|Coins?)$/.test(itemClass);
+}
+
 // The game writes the class sometimes in plural, sometimes singular ("Tablet", "Tablets").
 export function canonicalClass(cls: string): string {
   const c = cls.trim();
