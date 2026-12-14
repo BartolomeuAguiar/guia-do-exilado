@@ -3,12 +3,23 @@
     <p class="note">{{ p.reason | t: { cls: p.reasonArg ?? '?' } }}</p>
   }
   <div class="fgrid">
-    @let catName = (p.canToggleBase ? (p.filters.byBase ? p.baseType : p.categoryLabel) : p.fixedLabel) | game;
+    @let catName = (p.canToggleBase ? p.categoryLabel : p.fixedLabel) | game;
     @if (p.canToggleBase) {
-      <button class="fc" (click)="state.setFilter('byBase', !p.filters.byBase)" [title]="'price.catHint' | t">
-        <span class="fl">{{ (p.filters.byBase ? 'price.baseLabel' : 'price.category') | t }}:</span>
+      <!-- Category always shown; the "Base" button next to it narrows the search to this item's base. -->
+      <span class="fc static" [class.dim]="p.filters.byBase" [title]="catName">
+        <span class="fl">{{ 'price.category' | t }}:</span>
         <span class="fv">{{ catName }}</span>
-        <svg class="chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </span>
+      @let baseName = p.baseType | game;
+      <button
+        class="fr fb base-tg"
+        [class.on]="p.filters.byBase"
+        (click)="state.setFilter('byBase', !p.filters.byBase)"
+        [title]="(p.filters.byBase ? 'price.baseOnHint' : 'price.baseOffHint') | t: { base: baseName }"
+        [attr.aria-pressed]="p.filters.byBase"
+      >
+        <span class="fl">{{ 'price.baseLabel' | t }}</span>
+        <span class="fv">{{ p.filters.byBase ? baseName : ('price.baseAny' | t) }}</span>
       </button>
     } @else {
       <span class="fc static" [title]="catName">
