@@ -1,4 +1,4 @@
-export type RateCurrency = 'exalted' | 'chaos';
+type RateCurrency = 'exalted' | 'chaos';
 export interface DivRate {
   value: number;
   currency: RateCurrency;

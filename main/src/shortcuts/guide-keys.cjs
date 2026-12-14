@@ -22,4 +22,4 @@ function escHandledByGuide() {
   return shared.config?.window?.escMenu !== false && guideHoldKey().toLowerCase() === 'escape';
 }
 
-module.exports = { guideHoldKey, openGuideKey, hasModifier, escHandledByGuide, DEFAULT_HOLD, DEFAULT_OPEN };
+module.exports = { guideHoldKey, openGuideKey, hasModifier, escHandledByGuide };

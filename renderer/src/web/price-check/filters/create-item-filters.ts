@@ -64,7 +64,7 @@ export function createBasePlan(item: ParsedItem): PricePlan {
 const TRIAL_POINT_LEVELS: Record<string, number[]> = { 'Djinn Barya': [1, 45, 60, 75], 'Inscribed Ultimatum': [1, 60, 75] };
 
 // Like EE2: trials search the same points up to the item's area level; a logbook from its area level up.
-export function areaLevelFilter(item: ParsedItem): NumFilter {
+function areaLevelFilter(item: ParsedItem): NumFilter {
   const lvl = item.areaLevel;
   if (!lvl) return nf(null);
   const steps = TRIAL_POINT_LEVELS[item.base || item.name];

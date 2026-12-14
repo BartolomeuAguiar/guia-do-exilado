@@ -442,9 +442,12 @@ class TradeClient {
     entry.interest = Date.now();
     this.watchPrices();
     if (entry.value && !force && Date.now() - entry.value.at < PRICE_AGE_MS) return entry.value;
+    // poe.ninja just failed: keep the old prices for a while instead of waiting on it at every check.
+    if (entry.value && !force && Date.now() - (entry.failedAt || 0) < FAIL_TTL_MS) return entry.value;
     try {
       return await this.downloadPrices(entry);
     } catch (err) {
+      entry.failedAt = Date.now();
       if (entry.value && !force) return entry.value;
       throw err;
     }
@@ -647,7 +650,7 @@ class TradeClient {
     for (let step = 1; step < UPGRADE_WEIGHT_STEPS; step++) {
       const total = Number(res.total) || 0;
       const curMin = Number(body.query.stats[0].value?.min) || 0;
-      if (total > maxFetch && total < UPGRADE_TOO_MANY) break;
+      if (total >= maxFetch && total < UPGRADE_TOO_MANY) break;
       if (total < maxFetch) {
         if (curMin <= 0.5) break;
         ({ res, body } = await this._upgradeSearch(league, this._withMin(body, curMin / 2), anon, isWeapon));

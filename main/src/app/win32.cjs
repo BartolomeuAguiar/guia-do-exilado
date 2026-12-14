@@ -99,10 +99,14 @@ function setExtraTitle(text) {
 // Browser and chat windows whose title may name the game.
 const BROWSER_TITLE = /(google chrome|microsoft.{0,2}edge|mozilla firefox|brave|opera|vivaldi|chromium|\barc\b|youtube|twitch|discord|reddit|\bpáginas?\b|\bpages?\b)/i;
 
+// Explorer opened on the game folder (also named "Path of Exile 2") and text editors are never the game.
+const NOT_GAME_CLASS = /^(CabinetWClass|ExploreWClass|Notepad|Notepad\+\+|#32770)$/;
+
 function matchGame(className, title) {
   const t = String(title || '');
   const isPoeClass = className === 'POEWindowClass';
   if (isPoeClass && /path of exile 2/i.test(t)) return 'classe+título';
+  if (NOT_GAME_CLASS.test(String(className || ''))) return '';
   if (extraTitle && t.toLowerCase().includes(extraTitle) && !BROWSER_TITLE.test(t)) return 'título do jogador';
   // A browser tab with the game name in its title is not the game (the real title is short, no browser brand).
   if (/^path of exile 2\b/i.test(t.trim()) && t.length <= 60 && !BROWSER_TITLE.test(t)) return 'só título';

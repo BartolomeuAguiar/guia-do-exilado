@@ -59,7 +59,6 @@ export async function ptTranslator(trade) {
 export function runner(title) {
   let errors = 0;
   let checked = 0;
-  const bugs = [];
   return {
     test(name, fn) {
       checked++;

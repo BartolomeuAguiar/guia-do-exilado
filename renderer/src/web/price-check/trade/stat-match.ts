@@ -156,7 +156,7 @@ function pickOption(w: StatWording, opts: StatWordingOption[], type: string, ctx
 }
 
 // Like EE2 (stats.ndjson matchers): the game's own wording and, when the site has the text on several ids, the one for this item.
-export function findWording(key: string, types: string[], ctx: StatContext | undefined, siteText: (id: string) => string | undefined): StatHit | null {
+function findWording(key: string, types: string[], ctx: StatContext | undefined, siteText: (id: string) => string | undefined): StatHit | null {
   const w = STAT_WORDINGS.get(key);
   if (!w) return null;
   for (const type of types) {

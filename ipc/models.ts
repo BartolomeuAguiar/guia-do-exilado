@@ -146,6 +146,8 @@ export interface FollowPobLink {
   xmlPath: string;
   // File time when the stages were read: a newer file (edited in PoB2) rebuilds them.
   mtimeMs: number;
+  // Set once the stages were rebuilt from an edited PoB2 file.
+  edited?: boolean;
 }
 
 export interface PobConfig {
