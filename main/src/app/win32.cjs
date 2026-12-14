@@ -338,7 +338,7 @@ function vkOf(token) {
   if (f && Number(f[1]) >= 1 && Number(f[1]) <= 24) return 0x70 + Number(f[1]) - 1;
   const num = /^num([0-9])$/.exec(low);
   if (num) return 0x60 + Number(num[1]);
-  const map = { space: 0x20, tab: 0x09, enter: 0x0d, return: 0x0d, backspace: 0x08, delete: 0x2e, insert: 0x2d, home: 0x24, end: 0x23, pageup: 0x21, pagedown: 0x22, up: 0x26, down: 0x28, left: 0x25, right: 0x27, capslock: 0x14 };
+  const map = { space: 0x20, tab: 0x09, enter: 0x0d, return: 0x0d, backspace: 0x08, delete: 0x2e, insert: 0x2d, home: 0x24, end: 0x23, pageup: 0x21, pagedown: 0x22, up: 0x26, down: 0x28, left: 0x25, right: 0x27, capslock: 0x14, escape: 0x1b, esc: 0x1b };
   const extra = { '=': 0xbb, plus: 0xbb, '-': 0xbd, minus: 0xbd, numadd: 0x6b, numsub: 0x6d };
   return map[low] || extra[low] || 0;
 }
@@ -353,11 +353,15 @@ function modifiersOf(accelerator) {
 
 // The game reads Ctrl/Alt when its frame runs, not when C arrives: pressed ones stay down as long as the omnikey's.
 const COPY_MODS_HOLD_MS = 50;
+const COPY_MODS_POLL_MS = 5;
+const MOD_NAME = { 0x11: 'ctrl', 0x12: 'alt' };
 
 // Presses only the Ctrl/Alt not already held and releases only those. Held Ctrl/Alt are never released (the next press
 // would reach the game as "C"). A held Shift is lifted and never pressed back: it could stay stuck down after the player
 // lets go (hotkeys with Shift use copyItemAfterRelease).
-function copyItemForPrice(accelerator) {
+// A held Ctrl/Alt let go before the game's frame read it made the copy fail now and then: it is pressed again until the
+// same 50 ms end. `report` gets which modifiers the player held and which were let go too early (debug log).
+function copyItemForPrice(accelerator, report) {
   const a = load();
   if (!a) return false;
   const KEYUP = 0x0002;
@@ -368,13 +372,38 @@ function copyItemForPrice(accelerator) {
     if (vk) kb(a, vk, KEYUP);
   }
   if (isKeyDown(VK_SHIFT)) kb(a, VK_SHIFT, KEYUP);
-  const need = [VK_CTRL, 0x12].filter((vk) => !isKeyDown(vk));
+  const held = [VK_CTRL, 0x12].filter((vk) => isKeyDown(vk));
+  const need = [VK_CTRL, 0x12].filter((vk) => !held.includes(vk));
   for (const vk of need) kb(a, vk, 0);
   kb(a, 0x43, 0);
   kb(a, 0x43, KEYUP);
-  if (need.length) setTimeout(() => {
-    for (const vk of [...need].reverse()) kb(a, vk, KEYUP);
-  }, COPY_MODS_HOLD_MS);
+  const again = [];
+  const start = Date.now();
+  const release = () => {
+    clearInterval(timer);
+    for (const vk of [...need, ...again].reverse()) {
+      try {
+        kb(a, vk, KEYUP);
+      } catch {
+        // Keep lifting the other keys.
+      }
+    }
+  };
+  const timer = setInterval(() => {
+    try {
+      for (const vk of held) {
+        if (again.includes(vk) || isKeyDown(vk)) continue;
+        kb(a, vk, 0);
+        again.push(vk);
+      }
+      if (Date.now() - start < COPY_MODS_HOLD_MS) return;
+    } catch {
+      // A throw here must not leave Ctrl/Alt held down in the game.
+      return void release();
+    }
+    release();
+    report?.({ held: held.map((vk) => MOD_NAME[vk]), early: again.map((vk) => MOD_NAME[vk]) });
+  }, COPY_MODS_POLL_MS);
   return true;
 }
 
