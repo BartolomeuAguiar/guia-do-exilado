@@ -215,6 +215,17 @@ function login() {
     ev.preventDefault();
     openOutside(url);
   });
+  // Server redirects are not blocked (a sign-in may pass through a host not listed yet), only noted, host alone.
+  win.webContents.on('will-redirect', (_ev, url) => {
+    if (isLoginHost(url)) return;
+    let host = '';
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      host = '?';
+    }
+    dlog('trade login: redirecionado para site fora da lista', { host });
+  });
   win.webContents.on('did-fail-load', (_ev, code, desc, url, isMain) => {
     if (isMain && code !== -3) dlog('trade login: página não abriu', { code, desc, url: String(url).slice(0, 80) });
   });
