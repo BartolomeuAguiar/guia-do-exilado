@@ -979,7 +979,118 @@
     },
     {
       "act": 6,
-      "steps": []
+      "steps": [
+        {
+          "id": "a6-01",
+          "area": "g6_town",
+          "kind": "quest",
+          "title": "Fale com The Hooded One em All That Remains e siga para Corrupted Expanse",
+          "target": "g6_1"
+        },
+        {
+          "id": "a6-02",
+          "area": "g6_1",
+          "kind": "travel",
+          "title": "Encontre a fenda para Asala's Dream em Corrupted Expanse",
+          "target": "g6_2",
+          "notes": [
+            "Os três sonhos (Asala, Doryani e Tavakai) podem ser concluídos em qualquer ordem."
+          ]
+        },
+        {
+          "id": "a6-03",
+          "area": "g6_2",
+          "kind": "boss",
+          "title": "Derrote Asala, the Divine Sekhema e abra o casulo",
+          "target": "g6_1"
+        },
+        {
+          "id": "a6-04",
+          "area": "g6_1",
+          "kind": "travel",
+          "title": "Entre em Doryani's Dream a partir de Corrupted Expanse",
+          "target": "g6_3"
+        },
+        {
+          "id": "a6-05",
+          "area": "g6_3",
+          "kind": "boss",
+          "title": "Derrote Doryani, the Prodigium e abra o casulo",
+          "target": "g6_1",
+          "optionals": [
+            {
+              "text": "Discarded Prototype (monstro raro opcional)",
+              "en": "Discarded Prototype (optional rare monster)"
+            }
+          ]
+        },
+        {
+          "id": "a6-06",
+          "area": "g6_1",
+          "kind": "travel",
+          "title": "Entre em Tavakai's Dream a partir de Corrupted Expanse",
+          "target": "g6_4"
+        },
+        {
+          "id": "a6-07",
+          "area": "g6_4",
+          "kind": "boss",
+          "title": "Derrote Tavakai, the Ngakuramakoi e abra o casulo",
+          "target": "g6_1"
+        },
+        {
+          "id": "a6-08",
+          "area": "g6_1",
+          "kind": "quest",
+          "title": "Fale com The Hooded One em Corrupted Expanse e entre em Oriana's Dream",
+          "target": "g6_5"
+        },
+        {
+          "id": "a6-09",
+          "area": "g6_5",
+          "kind": "boss",
+          "title": "Derrote Oriana, the Fractured e siga para Domain of the Beast",
+          "target": "g6_6_1",
+          "notes": [
+            "Aguarde o Book of Specialisation cair após a luta e use-o antes de sair."
+          ],
+          "rewards": [
+            {
+              "quest": "The Edge of Oblivion",
+              "items": "2 Weapon Set Passive Skill Points",
+              "from": "Oriana, the Fractured"
+            }
+          ]
+        },
+        {
+          "id": "a6-10",
+          "area": "g6_6_1",
+          "kind": "travel",
+          "title": "Atravesse Domain of the Beast até Nexus of Nightmare",
+          "target": "g6_6_2",
+          "notes": [
+            "Garanta todas as resistências elementais (Fogo, Gelo e Raio) no cap antes de enfrentar o chefe final."
+          ]
+        },
+        {
+          "id": "a6-11",
+          "area": "g6_6_2",
+          "kind": "boss",
+          "title": "Derrote The Beast e fale com Doryani em Ziggurat Refuge",
+          "target": "g_endgame_town",
+          "notes": [
+            "Luta em três formas com alto dano físico e elemental (Fogo, Gelo e Raio).",
+            "Fim da campanha: viaje para Ziggurat Refuge e fale com Doryani para receber o último Book of Specialisation (+2 pontos passivos) e iniciar os mapas."
+          ],
+          "rewards": [
+            {
+              "quest": "The Edge of Oblivion",
+              "items": "2 Weapon Set Passive Skill Points",
+              "from": "Doryani"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

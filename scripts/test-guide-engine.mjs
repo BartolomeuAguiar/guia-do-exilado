@@ -56,13 +56,14 @@ test('saved id that is not a step at all falls back to the first step', () => {
 
 test('acts list comes from the guide in order; acts with no steps have no steps to show', () => {
   const { e } = open();
-  assert.deepEqual(e.acts(), [1, 2, 3, 4]);
+  assert.deepEqual(e.acts(), [1, 2, 3, 4, 6]);
   assert.equal(e.stepsOfAct(5).length, 0);
   assert.equal(e.stepsOfAct(1)[0].id, 'a1-01');
+  assert.equal(e.stepsOfAct(6)[0].id, 'a6-01');
 });
 
 test('saved "finished" only shows as finished on the last step', () => {
-  assert.equal(open({ step: 'a4-22', finished: true }).e.finished(), true);
+  assert.equal(open({ step: 'a6-11', finished: true }).e.finished(), true);
   assert.equal(open({ step: 'a2-01', finished: true }).e.finished(), false);
 });
 
@@ -116,37 +117,39 @@ test('end of Act 1 goes into Act 2, end of Act 3 into Act 4', () => {
   assert.equal(s.e.currentAct(), 4);
 });
 
-test('Act 4 to the end, then the endgame town finishes the campaign', () => {
-  const { app, e, go, id } = open({ step: 'a4-19', initial: 'g4_8b' });
-  go('g4_10', 'g4_11_1b', 'g4_11_2');
-  assert.equal(id(), 'a4-22');
+test('Act 6 to the end, then the endgame town finishes the campaign', () => {
+  const { app, e, go, id } = open({ step: 'a6-08', initial: 'g6_1' });
+  go('g6_5', 'g6_6_1', 'g6_6_2');
+  assert.equal(id(), 'a6-11');
   assert.equal(e.isLast(), true);
   assert.equal(e.finished(), false);
   go('g_endgame_town');
   assert.equal(e.finished(), true);
   assert.equal(app.state.get().guide.finished, true);
-  assert.equal(id(), 'a4-22');
+  assert.equal(id(), 'a6-11');
 });
 
-test('on the last step, an Act 5 area also ends the campaign (no guide for it yet)', () => {
-  const { e, go } = open({ step: 'a4-22', initial: 'g4_11_2' });
-  go('g5_1');
-  assert.equal(e.finished(), true);
+test('entering Act 6 from Act 4 jumps to the start of Act 6', () => {
+  const { e, go, id } = open({ step: 'a4-22', initial: 'g4_11_2' });
+  go('g6_town');
+  assert.equal(id(), 'a6-01');
+  assert.equal(e.currentAct(), 6);
+  assert.equal(e.finished(), false);
 });
 
 test('on the last step, a waypoint back to an old act does not end it', () => {
-  const { e, go } = open({ step: 'a4-22', initial: 'g4_11_2' });
-  go('g4_town', 'g1_town', 'g2_3');
+  const { e, go } = open({ step: 'a6-11', initial: 'g6_6_2' });
+  go('g6_town', 'g1_town', 'g2_3');
   assert.equal(e.finished(), false);
 });
 
 test('next() on the last step marks it finished; going back clears it', () => {
-  const { e } = open({ step: 'a4-22' });
+  const { e } = open({ step: 'a6-11' });
   e.next();
   assert.equal(e.finished(), true);
   e.prev();
   assert.equal(e.finished(), false);
-  assert.equal(e.current().id, 'a4-21');
+  assert.equal(e.current().id, 'a6-10');
 });
 
 test('mid Act 4, an Act 5 area does nothing (no Act 5 steps)', () => {
@@ -156,15 +159,15 @@ test('mid Act 4, an Act 5 area does nothing (no Act 5 steps)', () => {
   assert.equal(e.finished(), false);
 });
 
-test('app opened in the endgame town with the guide still in Act 4: campaign is over', () => {
-  const { e, id } = open({ step: 'a4-15', initial: 'g_endgame_town' });
-  assert.ok(e.finished() || id() === 'a4-22', `step ${id()}, finished ${e.finished()}`);
+test('app opened in the endgame town with the guide still in Act 6: campaign is over', () => {
+  const { e, id } = open({ step: 'a6-04', initial: 'g_endgame_town' });
+  assert.ok(e.finished() || id() === 'a6-11', `step ${id()}, finished ${e.finished()}`);
 });
 
-test('mid Act 4, walking into the endgame town ends the campaign on the last step', () => {
-  const { e, go, id } = open({ step: 'a4-10', initial: 'g4_town' });
+test('mid Act 6, walking into the endgame town ends the campaign on the last step', () => {
+  const { e, go, id } = open({ step: 'a6-04', initial: 'g6_1' });
   go('g_endgame_town');
-  assert.equal(id(), 'a4-22');
+  assert.equal(id(), 'a6-11');
   assert.equal(e.finished(), true);
 });
 
@@ -332,6 +335,8 @@ test('goTo, goToAct, reset and prev at the first step', () => {
   assert.equal(id(), 'a4-01');
   e.goToAct(5);
   assert.equal(id(), 'a4-01');
+  e.goToAct(6);
+  assert.equal(id(), 'a6-01');
   e.reset();
   assert.equal(id(), 'a1-01');
   e.prev();
