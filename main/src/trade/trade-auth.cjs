@@ -7,8 +7,19 @@ const { tr } = require('../app/lang.cjs');
 
 const PARTITION = 'persist:ggg-trade';
 const SITE = 'https://www.pathofexile.com';
-// Anything else goes to the system browser.
-const LOGIN_HOSTS = [/(^|\.)pathofexile\.com$/i, /(^|\.)steamcommunity\.com$/i, /(^|\.)steampowered\.com$/i];
+// Anything else goes to the system browser. A sign-in that leaves this window midway breaks (the provider's cookie stays here),
+// so the whole Steam and Microsoft/Xbox flows are allowed.
+const LOGIN_HOSTS = [
+  /(^|\.)pathofexile\.com$/i,
+  /(^|\.)steamcommunity\.com$/i,
+  /(^|\.)steampowered\.com$/i,
+  /^(login|account|signup)\.live\.com$/i,
+  /^login\.microsoftonline\.com$/i,
+  /^login\.microsoft\.com$/i,
+  /^account\.microsoft\.com$/i,
+  /(^|\.)xboxlive\.com$/i,
+  /^account\.xbox\.com$/i,
+];
 const STATUS_TTL_MS = 5 * 60 * 1000;
 const UNKNOWN_TTL_MS = 60 * 1000;
 // Renewed whenever the site sends it again.
