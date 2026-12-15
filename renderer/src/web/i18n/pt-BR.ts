@@ -1110,6 +1110,7 @@ export const PT_BR: Record<string, string> = {
   'pob.err.slot': 'Esse item não cabe em nenhum espaço de equipamento da build.',
   'pob.err.worker': 'O PoB2 parou de responder. Tente de novo; se continuar, feche e abra o Guia.',
   'pob.err.path': 'Não achei o Path of Building 2 nessa pasta. Use Detectar PoB2 ou escolha a pasta de novo.',
+  'pob.err.untrusted': 'A pasta do Path of Building não foi confirmada. Use Detectar PoB2 ou escolha a pasta de novo em Configurações.',
   'pob.err.firstRun': 'Abra o Path of Building 2 uma vez para ele terminar a instalação, feche e tente de novo.',
   'pob.err.build': 'Não consegui abrir o arquivo dessa build. Importe a build de novo.',
   'pob.err.noBuild': 'Escolha uma build antes de comparar.',

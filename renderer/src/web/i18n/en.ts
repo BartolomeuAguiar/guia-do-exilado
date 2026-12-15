@@ -1111,6 +1111,7 @@ export const EN: Record<string, string> = {
   'pob.err.slot': 'This item does not fit any equipment slot of the build.',
   'pob.err.worker': 'PoB2 stopped responding. Try again; if it keeps happening, close and reopen the Guide.',
   'pob.err.path': 'Path of Building 2 was not found in this folder. Use Detect PoB2 or choose the folder again.',
+  'pob.err.untrusted': 'The Path of Building folder was not confirmed. Use Detect PoB2 or choose the folder again in Settings.',
   'pob.err.firstRun': 'Open Path of Building 2 once so it can finish installing, close it and try again.',
   'pob.err.build': 'Could not open this build file. Import the build again.',
   'pob.err.noBuild': 'Pick a build before comparing.',

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadFixtures, loadTradeData, ptTranslator, root, runner } from './item-fixtures.mjs';
+import { fixtureText, loadFixtures, loadTradeData, ptTranslator, root, runner } from './item-fixtures.mjs';
 
 const { parseItem, scaleParts, modifiersPage } = await import('../renderer/src/parser/item-parser.ts');
 const { parseMap } = await import('../renderer/src/parser/map-parser.ts');
@@ -14,7 +14,7 @@ const { test, note, done } = runner('leitura de itens');
 const fixtures = loadFixtures();
 const en = fixtures.filter((f) => f.lang === 'en');
 const pt = fixtures.filter((f) => f.lang === 'pt');
-const byName = (n) => fixtures.find((f) => f.name === n).text;
+const byName = (n) => fixtureText(fixtures, n);
 const lineOf = (parts) => parts.map((p) => p.text ?? p.shown ?? '').join('');
 const modTexts = (item) => item.mods.map((m) => m.lines.map(lineOf));
 const allValues = (item) => item.mods.flatMap((m) => m.lines.flat()).flatMap((p) => [p.value, p.min, p.max]).filter((v) => v !== undefined);
