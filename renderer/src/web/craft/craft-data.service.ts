@@ -38,6 +38,8 @@ export class CraftDataService {
   readonly info = signal<Record<string, MaterialInfo>>({});
   readonly pricesReady = signal(false);
   session: CraftSession | null = null;
+  // Item text sent by the CapsLock menu, taken by the simulator once it is open.
+  readonly pendingImport = signal<string | null>(null);
   // Bumped when the local icon map arrives so the screen rereads the icons.
   readonly localReady = signal(0);
   private readonly classes = new Map<string, Promise<CraftClassData>>();
