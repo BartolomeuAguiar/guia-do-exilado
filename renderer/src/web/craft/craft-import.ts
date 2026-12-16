@@ -2,7 +2,7 @@ import type { ItemMod, ModPart, ParsedItem } from '../../parser/item-parser';
 import { defaultSockets, newUid, rareCap, tierMap, tierOf, variantOf } from './craft-engine';
 import type { CraftClassData, CraftItem, CraftMod, CraftRow, Rarity } from './craft-types';
 
-const RANGE = /\((-?\d+(?:\.\d+)?)[—–-](-?\d+(?:\.\d+)?)\)/g;
+const RANGE = /\(([+-]?\d+(?:\.\d+)?)[—–-]([+-]?\d+(?:\.\d+)?)\)/g;
 const RARITY: Record<string, Rarity> = { Normal: 'normal', Magic: 'magic', Rare: 'rare' };
 
 export interface ImportResult {

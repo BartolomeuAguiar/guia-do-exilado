@@ -1,6 +1,6 @@
 import type { Action, ApplyResult, CraftClassData, CraftItem, CraftMod, CraftRow, Material, Omen, Rarity } from './craft-types';
 
-// PoE2 craft rules (patch 0.5.x). Pure functions.
+// PoE2 craft rules (patch 1.0). Pure functions.
 
 const MAX_PER_SIDE: Record<Rarity, number> = { normal: 0, magic: 1, rare: 3 };
 // Jewels hold up to 4 modifiers (2 prefixes + 2 suffixes).
@@ -155,9 +155,11 @@ export function socketMaterials(data: CraftClassData): Material[] {
   });
 }
 
+const BREACH = /Essence of the Breach$/;
+
 export const essenceType = (name: string): string => name.replace(/^(Lesser|Greater|Perfect) /, '');
 
-const RANGE = /\((-?\d+(?:\.\d+)?)[—–-](-?\d+(?:\.\d+)?)\)/g;
+const RANGE = /\(([+-]?\d+(?:\.\d+)?)[—–-]([+-]?\d+(?:\.\d+)?)\)/g;
 
 function rangesOf(text: string): [number, number][] {
   return [...text.matchAll(RANGE)].map((m) => [Number(m[1]), Number(m[2])]);
@@ -311,11 +313,14 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       break;
     }
     case 'alchemy': {
-      if (src.rarity !== 'normal') return fail('craft.err.needNormal');
+      // 1.0: normal or magic; the current modifiers are not kept (a fractured one stays: not confirmed in game).
+      if (src.rarity === 'rare') return fail('craft.err.needNormalOrMagic');
       item.rarity = 'rare';
-      // With a Sinistral/Dextral omen: 3 modifiers of the chosen side and 1 of the other.
-      for (let i = 0; i < 4; i++) {
-        const only = side ? (i < 3 ? side : ((side === 1 ? 2 : 1) as 1 | 2)) : undefined;
+      item.mods = item.mods.filter((m) => m.fractured);
+      // Sinistral/Dextral Alchemy: "the maximum number of prefix/suffix modifiers" (3, or what the base allows), the rest on the other side.
+      const most = side ? Math.min(sideMax(item, side), 4) : 0;
+      for (let i = item.mods.length; i < 4; i++) {
+        const only = side ? (count(item, side) < most ? side : ((side === 1 ? 2 : 1) as 1 | 2)) : undefined;
         const m = addRandom(item, data, rnd, min, only);
         if (!m) return fail('craft.err.noPool');
         added.push(m);
@@ -380,6 +385,7 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       if (src.rarity !== 'rare') return fail('craft.err.needRare');
       if (mat.maxIlvl && src.ilvl > mat.maxIlvl) return fail('craft.err.maxIlvl', { n: mat.maxIlvl });
       if (lordOmen && !['weapon', 'jewellery'].includes(data.group)) return fail('craft.err.omenLord');
+      if (src.mods.some((m) => m.src === 'desecrated')) return fail('craft.err.hasDesecrated');
       if (has('putrefaction')) {
         item.mods = [];
         // Alternates sides so a base with an uneven cap (Penumbra 5+1) still fills every slot.
@@ -390,10 +396,23 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
         item.corrupted = true;
         break;
       }
-      if (src.mods.some((m) => m.src === 'desecrated')) return fail('craft.err.hasDesecrated');
-      const open = ([1, 2] as const).filter((g) => slotOpen(item, g) && (!side || g === side));
-      if (!open.length) return side ? sideFull(item, side) : fail('craft.err.full');
-      const gen = open[Math.floor(rnd() * open.length)];
+      const sides = desecrateSides(data).filter((g) => !side || g === side);
+      if (!sides.length) return fail('craft.err.noDesecratedSide');
+      if (lordOmen) {
+        const lvls = data.desecrated.filter((r) => r.lord === lordOmen.effect && sides.includes(r.gen)).map((r) => r.lvl);
+        if (!lvls.length) return fail('craft.err.noDesecratedSide');
+        if (src.ilvl < Math.min(...lvls)) return fail('craft.err.ilvlLow', { n: Math.min(...lvls) });
+      }
+      // PoE2DB: "If modifiers are full then a random modifier is also removed."
+      const open = sides.filter((g) => slotOpen(item, g));
+      let gen: 1 | 2;
+      if (open.length) gen = open[Math.floor(rnd() * open.length)];
+      else {
+        const out = removeOne(item, rnd, sides.length === 1 ? sides[0] : undefined);
+        if (!out) return side ? sideFull(item, side) : fail('craft.err.noRemovable');
+        removed.push(out);
+        gen = out.row.gen;
+      }
       const u = unrevealed(item, gen);
       if (lordOmen) u.lord = lordOmen.effect;
       if (mat.altered) u.altered = true;
@@ -441,6 +460,9 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       if (row.lvl > item.ilvl) return fail('craft.err.ilvlLow', { n: row.lvl });
       // Crystallisation omens only work with the essences that remove a modifier.
       if (side && !perfect) return fail('craft.err.omen');
+      // PoE2DB: Essence of the Breach adds a "Fractured Crafted modifier" (one fractured per item; not confirmed in game).
+      const breach = BREACH.test(mat.name);
+      if (breach && src.mods.some((m) => m.fractured)) return fail('craft.err.alreadyFractured');
       if (perfect) {
         // If the side of the guaranteed modifier is full, the removal comes from that side (otherwise it would not fit).
         const from = side ?? (slotOpen(item, row.gen) ? undefined : row.gen);
@@ -451,12 +473,19 @@ export function apply(src: CraftItem, data: CraftClassData, mat: Material, omens
       if (!slotOpen(item, row.gen)) return sideFull(item, row.gen);
       if (item.mods.filter((m) => m.src === 'essence').length >= essenceMax(item)) return fail(essenceMax(item) > 1 ? 'craft.err.essenceLimitMax' : 'craft.err.essenceLimit');
       const m = makeMod(row, rnd, 'essence');
+      m.fractured = breach;
       item.mods.push(m);
       added.push(m);
       break;
     }
   }
   return { ok: true, item, added, removed, rerolled: false };
+}
+
+// PoE2DB: Body Armour, Gloves, Boots and Helmet (and shields) have no prefix desecrated modifiers. A class with none at all (Sceptres) takes either side.
+export function desecrateSides(data: CraftClassData): (1 | 2)[] {
+  const sides = ([1, 2] as const).filter((g) => data.desecrated.some((r) => r.gen === g));
+  return sides.length ? [...sides] : [1, 2];
 }
 
 function unrevealed(item: CraftItem, gen: 1 | 2): CraftMod {

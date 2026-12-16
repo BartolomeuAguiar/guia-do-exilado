@@ -11,6 +11,8 @@
     "test:craft": "node --no-warnings scripts/test-craft-engine.mjs",
     "test:craft-classes": "node --no-warnings scripts/test-craft-classes.mjs",
     "test:craft-import": "node --no-warnings scripts/test-craft-import.mjs",
+    "test:craft-matrix": "node --no-warnings scripts/test-craft-matrix.mjs",
+    "test:craft-tactics": "node --no-warnings scripts/test-craft-tactics.mjs",
     "test:regex": "node --no-warnings scripts/test-mod-regex.mjs",
     "test:vendor": "node --no-warnings scripts/test-vendor-classes.mjs",
     "test:lang": "node --no-warnings scripts/test-item-lang.mjs",
