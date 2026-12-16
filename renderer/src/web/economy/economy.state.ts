@@ -5,6 +5,7 @@ import { DataService } from '../background/data.service';
 import { IconsService } from '../background/icons.service';
 import { I18n } from '../i18n/i18n';
 import { SelectOption } from '../ui/select.component';
+import { ninjaImage } from '../ui/ninja-image';
 
 // slug = part of the site address.
 // Menu pictures: the same items poe.ninja shows for each category, from the GGG image server.
@@ -63,10 +64,6 @@ export interface Fav {
 
 export const FAV_KEY = 'gde.econ.fav.v1';
 
-const CDN = 'https://web.poecdn.com';
-// poe.ninja now sends full image links; older answers sent a path on the GGG CDN.
-const imageUrl = (image: string): string => (!image ? '' : /^https?:\/\//.test(image) ? image : CDN + image);
-
 @Injectable()
 export class EconomyState {
   private cfg = inject(ConfigService);
@@ -82,7 +79,9 @@ export class EconomyState {
   readonly view = signal<string>(this.loadFavs().length ? 'fav' : 'Currency');
 
   readonly filter = signal('');
-  readonly busy = signal(false);
+  // Counts the loads still running: a quick second click must not clear the first one's spinner.
+  private readonly loads = signal(0);
+  readonly busy = computed(() => this.loads() > 0);
   readonly error = signal('');
   readonly sortKey = signal<SortKey>('div');
   readonly sortDesc = signal(true);
@@ -124,7 +123,7 @@ export class EconomyState {
   readonly convAmount = signal(1);
 
   async start(): Promise<void> {
-    this.busy.set(true);
+    this.loads.update((n) => n + 1);
     try {
       const l = await bridge.price.leagues();
       if (!l.ok) throw new Error(l.error);
@@ -135,13 +134,13 @@ export class EconomyState {
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : String(e));
     } finally {
-      this.busy.set(false);
+      this.loads.update((n) => Math.max(0, n - 1));
     }
   }
 
   // Currency is always loaded (cards and converter).
   private async loadView(force = false): Promise<void> {
-    this.busy.set(true);
+    this.loads.update((n) => n + 1);
     this.error.set('');
     try {
       const need = new Set<string>(['Currency']);
@@ -152,7 +151,7 @@ export class EconomyState {
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : String(e));
     } finally {
-      this.busy.set(false);
+      this.loads.update((n) => Math.max(0, n - 1));
     }
   }
 
@@ -171,7 +170,7 @@ export class EconomyState {
       name: l.name,
       base: l.base,
       listings: l.listings,
-      icon: l.base ? imageUrl(l.image) : this.icons.get(l.name) || imageUrl(l.image),
+      icon: l.base ? ninjaImage(l.image) : this.icons.get(l.name) || ninjaImage(l.image),
       div: l.value,
       ex: exRate ? l.value * exRate : null,
       change: l.change,
@@ -193,14 +192,18 @@ export class EconomyState {
   // If it fails, the old prices stay.
   async refresh(): Promise<void> {
     if (!this.leagues().length) return this.start();
-    this.busy.set(true);
-    const l = await bridge.price.leagues(true);
-    if (l.ok) this.leagues.set(l.data.list);
-    const need = new Set<string>(['Currency', ...(this.view() === 'fav' ? this.favs().map((f) => f.k) : [this.view()])]);
-    this.data.update((d) => Object.fromEntries(Object.entries(d).filter(([k]) => need.has(k))));
-    this.times.update((t) => Object.fromEntries(Object.entries(t).filter(([k]) => need.has(k))));
-    await this.loadView(true);
-    await this.loadAllForSearch();
+    this.loads.update((n) => n + 1);
+    try {
+      const l = await bridge.price.leagues(true);
+      if (l.ok) this.leagues.set(l.data.list);
+      const need = new Set<string>(['Currency', ...(this.view() === 'fav' ? this.favs().map((f) => f.k) : [this.view()])]);
+      this.data.update((d) => Object.fromEntries(Object.entries(d).filter(([k]) => need.has(k))));
+      this.times.update((t) => Object.fromEntries(Object.entries(t).filter(([k]) => need.has(k))));
+      await this.loadView(true);
+      await this.loadAllForSearch();
+    } finally {
+      this.loads.update((n) => Math.max(0, n - 1));
+    }
   }
 
   async setLeague(id: string): Promise<void> {
@@ -221,12 +224,12 @@ export class EconomyState {
     const missing = KINDS.map((k) => k.id).filter((k) => !this.data()[k]);
     if (!missing.length || this.loadingAll === league) return;
     this.loadingAll = league;
-    this.busy.set(true);
+    this.loads.update((n) => n + 1);
     try {
       await Promise.all(missing.map((k) => this.loadKind(k).catch(() => undefined)));
     } finally {
       if (this.loadingAll === league) this.loadingAll = '';
-      this.busy.set(false);
+      this.loads.update((n) => Math.max(0, n - 1));
     }
   }
 
@@ -259,7 +262,7 @@ export class EconomyState {
       }
       const u = this.unpriced()[f.k]?.[f.id];
       const name = u?.name || f.n || f.id;
-      const icon = this.icons.get(name) || imageUrl(u?.image ?? '');
+      const icon = this.icons.get(name) || ninjaImage(u?.image ?? '');
       out.push({ kind: f.k, id: f.id, name, icon, div: 0, ex: null, change: null, series: [], detailsId: '', noPrice: true });
     }
     return out;

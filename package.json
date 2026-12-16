@@ -1,6 +1,6 @@
 {
   "name": "guia-do-exilado",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "scripts": {
     "ng": "ng",
     "test": "node scripts/run-tests.mjs",

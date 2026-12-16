@@ -88,7 +88,7 @@ for (const [n, p] of Object.entries(EXTRA)) {
   if (names[n]) continue;
   const f = p.split('/').pop();
   const dest = path.join(miscDir, f + '.webp');
-  if (!fs.existsSync(dest)) fs.writeFileSync(dest, Buffer.from(await (await get(`https://cdn.poe2db.tw/image/Art/2DItems/Currency/${p}.webp`)).arrayBuffer()));
+  if (!fs.existsSync(dest) || fs.statSync(dest).size < 100) fs.writeFileSync(dest, Buffer.from(await (await get(`https://cdn.poe2db.tw/image/Art/2DItems/Currency/${p}.webp`)).arrayBuffer()));
   names[n] = `icons/misc/${f}.webp`;
 }
 
