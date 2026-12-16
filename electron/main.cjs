@@ -24,6 +24,7 @@ const { Updater } = require('./updater.cjs');
 const { ChannelWatcher } = require('./channel.cjs');
 const { ObsServer } = require('./obs-server.cjs');
 const { TradeClient } = require('./trade.cjs');
+const { resolveImportUrl } = require('./build-forge-importer.cjs');
 
 const DEV_URL = process.env.ELECTRON_DEV_URL || '';
 /**
@@ -1739,6 +1740,7 @@ function registerIpc() {
   ipcMain.handle('price:fetch', priceCall((ids, queryId) => trade.fetchListings(ids, String(queryId))));
   ipcMain.handle('price:exchange', priceCall((league, query) => trade.exchange(String(league), query)));
   ipcMain.handle('price:ninja', priceCall((league, type) => trade.ninja(String(league), String(type))));
+  ipcMain.handle('build-forge:import-url', async (_e, url) => resolveImportUrl(String(url || '')));
   ipcMain.handle('channel:get', () => channel?.status ?? null);
   ipcMain.handle('channel:refresh', () => channel?.check());
   ipcMain.handle('update:get', () => updater?.status ?? null);

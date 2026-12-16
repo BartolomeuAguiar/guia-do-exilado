@@ -144,6 +144,20 @@ export interface ExiladoBridge {
     dragEnd(): void;
     resetPosition(): void;
   };
+  buildForge?: {
+    importUrl(url: string): Promise<BuildForgeImportReply>;
+  };
+}
+
+export interface BuildForgeImportReply {
+  ok: boolean;
+  kind?: 'pob_code' | 'maxroll_planner' | 'ggg_build';
+  source?: string;
+  payload?: unknown;
+  status?: number;
+  code?: string;
+  error?: string;
+  hint?: string;
 }
 
 /** Implementação de navegador (ng serve sem Electron) para desenvolver a interface. */
@@ -227,6 +241,14 @@ function browserFallback(): ExiladoBridge {
       dragStart: () => {},
       dragEnd: () => {},
       resetPosition: () => {},
+    },
+    buildForge: {
+      importUrl: async () => ({
+        ok: false,
+        code: 'ELECTRON_ONLY',
+        error: 'Importação direta por URL funciona no aplicativo desktop Electron (sem bloqueio de CORS).',
+        hint: 'Copie o Código PoB2 (eN...) ou baixe o arquivo .build e cole/solte aqui — ou rode o app Electron (npm run dev / npm run app).',
+      }),
     },
   };
 }

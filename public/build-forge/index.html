@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.jsdelivr.net https://repoe-fork.github.io https://raw.githubusercontent.com; font-src 'self' data:; script-src 'self'; connect-src 'self'" />
+  <title>PoE 2 Build Forge 1.0 — Montador &amp; Auditor de Builds</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>PoE 2 Build Forge <span class="version-tag">1.0 Conquerors of Wraeclast</span></h1>
+        <p class="subtitle">Alicerce oficial: GGG Passive Tree Export (4.916 nós) + RePoE PoE2 (292 skills · 692 suportes · 1.015 bases Nv 1–80)</p>
+      </div>
+      <div class="preset-row">
+        <button class="btn btn-audit-quick" id="btn-open-audit">🔍 Importar &amp; Auditar Build</button>
+        <button class="btn btn-primary" data-preset="ice_shot">Modelo: Ice Shot Deadeye</button>
+        <button class="btn" data-preset="tornado_shot">Tornado Shot (Nv 41)</button>
+        <button class="btn" data-preset="spark">Spark Stormweaver</button>
+        <button class="btn" data-preset="sunder">Sunder Titan (Nv 31)</button>
+      </div>
+    </header>
+
+    <section class="config-panel" aria-label="Configuração da Build">
+      <div class="config-grid">
+        <div class="field">
+          <label for="sel-class">Classe</label>
+          <select id="sel-class"></select>
+        </div>
+        <div class="field">
+          <label for="sel-asc">Ascendancy</label>
+          <select id="sel-asc"></select>
+        </div>
+        <div class="field">
+          <label for="sel-main-skill">Habilidade Principal</label>
+          <select id="sel-main-skill"></select>
+        </div>
+        <div class="field">
+          <label for="sel-sec-skill">Skill Secundária (Boss/Combo)</label>
+          <select id="sel-sec-skill"></select>
+        </div>
+        <div class="field">
+          <label for="sel-spirit-skill">Skill de Spirit / Herald</label>
+          <select id="sel-spirit-skill"></select>
+        </div>
+        <div class="field">
+          <label for="sel-defense">Camada Defensiva</label>
+          <select id="sel-defense">
+            <option value="EV/ES">Evasion + Energy Shield (Híbrido)</option>
+            <option value="EV">Evasion Pura (DEX)</option>
+            <option value="ES">Energy Shield Puro (INT)</option>
+            <option value="AR">Armour Pura (STR)</option>
+            <option value="AR/EV">Armour + Evasion</option>
+            <option value="AR/ES">Armour + Energy Shield</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sel-scaling">Escalonamento</label>
+          <select id="sel-scaling">
+            <option value="crit">Crítico (Crit Chance + Bonus)</option>
+            <option value="ailment">Ailment / Freeze / DoT</option>
+            <option value="noncrit">Dano Direto (Non-Crit)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="rng-points">Pontos na Árvore <span id="lbl-points">95 pts</span></label>
+          <input id="rng-points" type="range" min="45" max="115" step="5" value="95" />
+        </div>
+        <div class="field">
+          <label for="rng-ratio">Equilíbrio Dano/Defesa <span id="lbl-ratio">62% Dano</span></label>
+          <input id="rng-ratio" type="range" min="35" max="85" step="1" value="62" />
+        </div>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="overview">Resumo &amp; Exportação</button>
+      <button class="tab-btn tab-audit" data-tab="audit">🔍 Importar &amp; Auditar</button>
+      <button class="tab-btn" data-tab="leveling">Leveling, Bases &amp; Respec Barato</button>
+      <button class="tab-btn" data-tab="gems">Gemas &amp; Suportes</button>
+      <button class="tab-btn" data-tab="gear">Bases &amp; Atributos</button>
+      <button class="tab-btn" data-tab="tree">Árvore de Passivas Interativa</button>
+      <button class="tab-btn tab-danger" data-tab="avoid">⚠ Tudo a Evitar (Armadilhas)</button>
+    </nav>
+
+    <div id="kpi-strip" class="kpi-strip"></div>
+
+    <main>
+      <section id="tab-overview" class="tab-panel"></section>
+      <section id="tab-audit" class="tab-panel panel-hidden"></section>
+      <section id="tab-leveling" class="tab-panel panel-hidden"></section>
+      <section id="tab-gems" class="tab-panel panel-hidden"></section>
+      <section id="tab-gear" class="tab-panel panel-hidden"></section>
+      <section id="tab-tree" class="tab-panel panel-hidden">
+        <div class="tree-toolbar">
+          <input id="tree-search" type="text" placeholder="Buscar nó ou status na árvore (ex: cold, quiver, freeze, evasion)..." />
+          <button id="btn-tree-mode-toggle" class="btn btn-sm" style="display:none">Modo: Build Importada</button>
+          <button id="btn-focus-route" class="btn btn-sm btn-primary">Centralizar Rota</button>
+          <button id="btn-focus-full" class="btn btn-sm">Árvore Completa</button>
+          <button id="btn-zoom-in" class="btn btn-sm">+ Zoom</button>
+          <button id="btn-zoom-out" class="btn btn-sm">- Zoom</button>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);">
+            <input id="chk-show-avoid" type="checkbox" checked /> Destacar Nós a Evitar
+          </label>
+        </div>
+        <div class="tree-layout">
+          <div class="tree-canvas-wrap">
+            <canvas id="passive-canvas"></canvas>
+            <div class="tree-legend">
+              <span><span class="legend-dot" style="background:#facc15"></span>Início</span>
+              <span><span class="legend-dot" style="background:#38bdf8"></span>Notable Dano</span>
+              <span><span class="legend-dot" style="background:#22c55e"></span>Notable Defesa</span>
+              <span><span class="legend-dot" style="background:#d99b38"></span>Rota</span>
+              <span><span class="legend-dot" style="background:#22d3ee"></span>Upgrade Próximo</span>
+              <span><span class="legend-dot" style="background:#ef4444"></span>Evitar</span>
+            </div>
+          </div>
+          <div>
+            <div id="node-inspector" class="node-inspector">
+              <div style="font-size:12px;color:var(--text-muted)">Passe o mouse ou clique em qualquer nó da árvore oficial 1.0 para inspecionar os atributos.</div>
+            </div>
+            <div class="card" style="margin-bottom:0">
+              <div class="card-header">
+                <h3 id="tree-sidebar-title">Notables da Rota &amp; Nós a Evitar</h3>
+                <div style="display:flex;gap:6px">
+                  <button id="btn-list-rec" class="btn btn-sm btn-primary">Rota</button>
+                  <button id="btn-list-avoid" class="btn btn-sm">Evitar</button>
+                </div>
+              </div>
+              <div id="tree-sidebar-list" class="tree-sidebar-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="tab-avoid" class="tab-panel panel-hidden"></section>
+    </main>
+  </div>
+
+  <script src="./engine.js"></script>
+  <script src="./importer.js"></script>
+  <script src="./auditor.js"></script>
+  <script src="./treeCanvas.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

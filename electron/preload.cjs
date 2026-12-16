@@ -111,4 +111,7 @@ contextBridge.exposeInMainWorld('exilado', {
     dragEnd: () => ipcRenderer.send('hud:drag-end'),
     resetPosition: () => ipcRenderer.send('hud:reset-position'),
   },
+  buildForge: {
+    importUrl: (url) => ipcRenderer.invoke('build-forge:import-url', url),
+  },
 });

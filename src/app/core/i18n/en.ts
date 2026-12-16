@@ -275,6 +275,7 @@ export const EN: Record<string, string> = {
   'help.k.hideout': 'Go to hideout',
   'nav.guides': 'Guides',
   'nav.builds': 'Builds',
+  'nav.buildForge': 'Build Forge',
   'builds.favs': 'Favorites',
   'builds.search': 'Search build, skill, ascendancy or creator…',
   'builds.allClasses': 'All',

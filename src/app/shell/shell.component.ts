@@ -45,6 +45,7 @@ export class ShellComponent {
     { path: '/mapas', icon: 'compass', label: 'nav.maps' },
     { path: '/guias', icon: 'book', label: 'nav.guides' },
     { path: '/builds', icon: 'swords', label: 'nav.builds' },
+    { path: '/build-forge', icon: 'flame', label: 'nav.buildForge' },
     { path: '/economia', icon: 'coins', label: 'nav.economy' },
     { path: '/ferramentas', icon: 'sliders', label: 'nav.tools' },
   ];

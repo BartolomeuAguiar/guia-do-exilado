@@ -50,3 +50,4 @@ Thumbs.db
 /.claude/settings.local.json
 /scripts/.privacy-patterns.txt
 /.claude/
+/raw-data/
