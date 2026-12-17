@@ -67,6 +67,9 @@ const followPages = require('./follow/page-window.cjs');
 // --- slot: live ---
 const tradeLiveIpc = require('./trade/trade-live-ipc.cjs');
 
+// --- slot: castles ---
+const castlesIpc = require('./castles/castles-ipc.cjs');
+
 // Test-only switches that loosen the focus and clipboard checks never apply to a release build.
 if (app.isPackaged) security.stripTestEnv(process.env);
 
@@ -136,6 +139,9 @@ function registerIpc() {
 
   // --- slot: live ---
   tradeLiveIpc.registerTradeLiveIpc();
+
+  // --- slot: castles ---
+  castlesIpc.registerCastlesIpc();
 }
 
 app.on('second-instance', () => mainWindow.showMain());
@@ -202,6 +208,8 @@ app.whenReady().then(() => {
   shared.trade = new TradeClient(dlog);
   if (shared.config?.price?.enabled !== false) setTimeout(() => shared.trade.warmUp(shared.config?.price?.league || '', shared.config?.ui?.gameNames === 'pt').catch((err) => dlog('preço: aquecimento falhou', { msg: err.message })), 4000);
   hotkeys.registerHotkeys();
+  // --- slot: castles ---
+  castlesIpc.startCastles();
 
   shared.updater = new Updater((st) => overlays.send(shared.mainWin, 'update:status', st), dlog);
   const autoCheck = () => {
@@ -233,6 +241,7 @@ app.on('will-quit', () => {
   shared.obs?.stop();
   obsMirror.stopObsMirror();
   tradeLiveIpc.stopTradeLive();
+  castlesIpc.stopCastles();
   logSession.stopWatcher();
 });
 

@@ -31,6 +31,9 @@ export const routes: Routes = [
   // --- slot: live ---
   { path: 'live-card', loadComponent: () => import('./live-search/live-card.component').then((m) => m.LiveCardComponent) },
 
+  // --- slot: castles ---
+  { path: 'castles-card', loadComponent: () => import('./castles/castles-card.component').then((m) => m.CastlesCardComponent) },
+
   {
     path: '',
     loadComponent: () => import('./shell/shell.component').then((m) => m.ShellComponent),
@@ -54,6 +57,7 @@ export const routes: Routes = [
       { path: 'craft', redirectTo: () => inject(Router).parseUrl('/ferramentas?tab=craft') },
       { path: 'macros-chat', redirectTo: () => inject(Router).parseUrl('/ferramentas?tab=macros') },
       // --- slot: anoints --- (Anoints is a tab inside Tools: /ferramentas?tab=anoints, see tools.component.ts)
+      { path: 'castelos', loadComponent: () => import('./castles/castles.component').then((m) => m.CastlesComponent) },
       { path: 'ferramentas', loadComponent: () => import('./tools/tools.component').then((m) => m.ToolsComponent) },
       { path: 'ajuda', loadComponent: () => import('./help/help.component').then((m) => m.HelpComponent) },
       { path: 'regex', loadComponent: () => import('./stash-search/regex.component').then((m) => m.RegexComponent) },

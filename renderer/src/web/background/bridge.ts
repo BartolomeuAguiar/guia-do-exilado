@@ -4,6 +4,7 @@ import type { AppConfig } from './models';
 import type { FollowBuild } from '../../../../ipc/models';
 import { demoFollowBuild } from '../builds/follow/follow-demo';
 import { demoLiveCard, demoLiveState } from '../live-search/live-demo';
+import { demoCastlesCard, demoCastlesState } from '../castles/castles-demo';
 
 export type * from '../../../../ipc/types';
 
@@ -281,6 +282,31 @@ function browserFallback(): ExiladoBridge {
         dragStart: () => {},
         dragEnd: () => {},
         pin: () => {},
+      };
+    })(),
+
+    // --- slot: castles ---
+    // Browser test: #/castelos?demo=1 and #/castles-card?demo=1 use sample data (castles-demo.ts).
+    castles: ((): ExiladoBridge['castles'] => {
+      const demo = () => /[?&]demo=1/.test(location.hash);
+      const none = { status: 'no-war' as const, league: '', leagues: [], updatedAt: '', fetchedAt: 0, nextAt: 0, castles: [], events: [], dayStart: null, account: '' };
+      const state = async () => (demo() ? demoCastlesState() : none);
+      return {
+        state,
+        refresh: state,
+        setLeague: async (league) => ({ ...(await state()), league }),
+        watch: () => {},
+        onState: noop,
+        onCard: (cb) => {
+          if (demo()) setTimeout(() => cb(demoCastlesCard()), 0);
+          return () => {};
+        },
+        size: () => {},
+        close: () => {},
+        dragStart: () => {},
+        dragEnd: () => {},
+        pin: () => {},
+        openTab: () => {},
       };
     })(),
 
