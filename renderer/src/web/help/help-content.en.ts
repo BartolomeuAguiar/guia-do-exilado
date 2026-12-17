@@ -445,7 +445,7 @@ export const HELP_EN: HelpSection[] = [
     icon: 'sliders',
     title: 'Tools',
     short: 'Small everyday tools.',
-    intro: 'Smaller features that help with everyday play. They live in the top bar groups: Craft and Instill in **Items**; Live search, Profit and Trades in **Market**; Macros, Alarms and Notes in **Utilities**.',
+    intro: 'Smaller features that help with everyday play. They live in the top bar groups: Craft and Instill in **Items**; Economy and Live search in **Market**; Macros, Alarms and Notes in **Utilities**.',
     blocks: [
       { t: 'h', text: 'Macros' },
       {
@@ -463,13 +463,12 @@ export const HELP_EN: HelpSection[] = [
         t: 'p',
         text: 'Shows which passives you can make with your emotions. Type how many you have or hover over a stack in the game and press [[hk:omnikey]]. Then click a passive to search for it in the game.',
       },
-      { t: 'h', text: 'Alarms, Notes and Trades' },
+      { t: 'h', text: 'Alarms and Notes' },
       {
         t: 'list',
         items: [
           '**Alarms**: create a timer or pick a time. The alert plays a sound and shows up on top of the game.',
           '**Notes**: a notebook with templates and a goal list. You can pin a note on top of the game.',
-          '**Trades**: works out the ratio between currencies and keeps a log of your purchases and sales.',
         ],
       },
       { t: 'goto', label: 'Open Macros', route: '/ferramentas' },

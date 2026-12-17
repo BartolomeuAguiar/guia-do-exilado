@@ -47,8 +47,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     links: [
       { path: '/economia', icon: 'coins', label: 'nav.economy' },
       { path: TOOLS, tab: 'live', icon: 'bell', label: 'live.title' },
-      { path: TOOLS, tab: 'profit', icon: 'spark', label: 'nav.profit' },
-      { path: TOOLS, tab: 'trades', icon: 'swap', label: 'tools.tab.trades' },
     ],
   },
   {

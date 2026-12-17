@@ -445,7 +445,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'sliders',
     title: 'Ferramentas',
     short: 'Funções menores do dia a dia.',
-    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam nos grupos da barra de cima: Craft e Instill em **Itens**; Busca ao vivo, Lucro e Trocas em **Mercado**; Macros, Alarmes e Notas em **Utilidades**.',
+    intro: 'Funções menores que ajudam no dia a dia do jogo. Elas ficam nos grupos da barra de cima: Craft e Instill em **Itens**; Economia e Busca ao vivo em **Mercado**; Macros, Alarmes e Notas em **Utilidades**.',
     blocks: [
       { t: 'h', text: 'Macros' },
       {
@@ -463,13 +463,12 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'Mostra quais passivas você consegue fazer com as suas emoções. Digite quantas você tem ou passe o mouse numa pilha no jogo e aperte [[hk:omnikey]]. Depois, clique numa passiva para buscá-la no jogo.',
       },
-      { t: 'h', text: 'Alarmes, Notas e Trocas' },
+      { t: 'h', text: 'Alarmes e Notas' },
       {
         t: 'list',
         items: [
           '**Alarmes**: crie um temporizador ou escolha um horário. O aviso toca um som e aparece por cima do jogo.',
           '**Notas**: um caderno com modelos e lista de objetivos. Você pode fixar uma nota por cima do jogo.',
-          '**Trocas**: calcula a razão entre moedas e guarda um diário das suas compras e vendas.',
         ],
       },
       { t: 'goto', label: 'Abrir os Macros', route: '/ferramentas' },
