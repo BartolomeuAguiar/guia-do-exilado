@@ -43,41 +43,203 @@ export interface BuildValidationReport {
   attrTotals: { str: number; dex: number; int: number };
 }
 
-const norm = (s: string): string => s.toLowerCase().replace(/\s+(i|ii|iii|iv)$/, '').trim();
+const norm = (s: string): string => s.toLowerCase().replace(/\s+support$/i, '').replace(/\s+(i|ii|iii|iv)$/, '').trim();
+const normExact = (s: string): string => s.toLowerCase().replace(/\s+support$/i, '').replace(/['’`]/g, "'").replace(/\s+/g, ' ').trim();
 
-const ELEMENTAL_SKILL_HINTS = ['explosive grenade', 'oil grenade', 'flash grenade', 'gas grenade', 'herald of ash', 'herald of ice', 'herald of thunder', 'frost bomb', 'fire', 'ice', 'cold', 'lightning', 'flame', 'spark', 'arc', 'ember'];
-const IGNITE_OR_AILMENT_HINTS = ['explosive grenade', 'oil grenade', 'herald of ash', 'flame', 'ignite', 'incinerate', 'solar', 'ember'];
+const ELEMENTAL_SKILL_HINTS = ['explosive grenade', 'oil grenade', 'flash grenade', 'gas grenade', 'herald of ash', 'herald of ice', 'herald of thunder', 'frost bomb', 'ice shot', 'lightning arrow', 'fire', 'ice', 'cold', 'lightning', 'flame', 'spark', 'arc', 'ember'];
+const IGNITE_OR_AILMENT_HINTS = ['explosive grenade', 'oil grenade', 'herald of ash', 'herald of ice', 'herald of thunder', 'ice shot', 'lightning arrow', 'flame', 'ignite', 'incinerate', 'solar', 'ember', 'spark'];
 const ATTACK_PROJECTILE_HINTS = ['grenade', 'shot', 'arrow', 'bolt', 'mirage archer', 'ballista', 'spear', 'barrage'];
 const UTILITY_NO_DMG_HINTS = ['oil grenade', 'flash grenade', 'frost bomb', 'mark', 'curse', 'blink', 'pounce'];
 
-const SPELL_ONLY_SUPPORTS = new Set(['arcane tempo', 'unleash', 'spell echo', 'considered casting', 'wildshards', 'arcane surge']);
+const SPELL_ONLY_SUPPORTS = new Set(['arcane tempo', 'rapid casting', 'unleash', 'spell echo', 'considered casting', 'wildshards', 'arcane surge']);
 const MELEE_ONLY_SUPPORTS = new Set(['melee physical damage', 'ancestral call', 'rageforged', 'impact shockwave', 'close combat', 'heavy swing']);
 const MINION_ONLY_SUPPORTS = new Set(['minion instability', 'feeding frenzy', 'meat shield', 'elemental army', 'minion mastery', 'last gasp']);
 const HIT_ONLY_OR_NON_DOT_SKILLS = ['explosive grenade', 'cluster grenade', 'flash grenade'];
+
+interface Patch10RemovedEntry {
+  severity: IssueSeverity;
+  replace: string;
+  notePt: string;
+  noteEn: string;
+}
+
+/** Suportes aposentados/removidos no Patch 1.0 (e pré-1.0) — não podem mais ser obtidos em Uncut Support Gems. */
+const REMOVED_SUPPORTS_1_0: Record<string, Patch10RemovedEntry> = {
+  volatility: {
+    severity: 'critical',
+    replace: 'Elemental Armament II',
+    notePt: 'Volatility foi removida na 1.0 e cópias existentes são DELETADAS ao fazer login.',
+    noteEn: 'Volatility was removed in 1.0 and existing copies are DELETED on login.',
+  },
+  'volatile power': {
+    severity: 'critical',
+    replace: 'Supercritical',
+    notePt: 'Volatile Power foi removida junto com a mecânica Volatility na 1.0 e deletada ao logar.',
+    noteEn: 'Volatile Power was removed with Volatility in 1.0 and deleted on login.',
+  },
+  catharsis: {
+    severity: 'critical',
+    replace: 'Efficiency II',
+    notePt: 'Catharsis foi removida na 1.0 e deletada ao fazer login.',
+    noteEn: 'Catharsis was removed in 1.0 and deleted on login.',
+  },
+  'cold penetration': {
+    severity: 'warn',
+    replace: 'Elemental Penetration',
+    notePt: 'Cold Penetration foi fundida na nova gema Elemental Penetration no Patch 1.0.',
+    noteEn: 'Cold Penetration was merged into the new Elemental Penetration support in Patch 1.0.',
+  },
+  'fire penetration': {
+    severity: 'warn',
+    replace: 'Elemental Penetration',
+    notePt: 'Fire Penetration foi fundida na nova gema Elemental Penetration no Patch 1.0.',
+    noteEn: 'Fire Penetration was merged into the new Elemental Penetration support in Patch 1.0.',
+  },
+  'fire penetration i': {
+    severity: 'warn',
+    replace: 'Elemental Penetration',
+    notePt: 'Fire Penetration foi fundida na nova gema Elemental Penetration no Patch 1.0.',
+    noteEn: 'Fire Penetration was merged into the new Elemental Penetration support in Patch 1.0.',
+  },
+  'fire penetration ii': {
+    severity: 'warn',
+    replace: 'Elemental Penetration',
+    notePt: 'Fire Penetration II não pode mais ser obtida na 1.0 — use Elemental Penetration.',
+    noteEn: 'Fire Penetration II can no longer be obtained in 1.0 — use Elemental Penetration.',
+  },
+  'lightning penetration': {
+    severity: 'warn',
+    replace: 'Elemental Penetration',
+    notePt: 'Lightning Penetration foi fundida na nova gema Elemental Penetration no Patch 1.0.',
+    noteEn: 'Lightning Penetration was merged into the new Elemental Penetration support in Patch 1.0.',
+  },
+  'bleed i': { severity: 'warn', replace: 'Open Wound II', notePt: 'Bleed I–IV não podem mais ser obtidas no Patch 1.0.', noteEn: 'Bleed I–IV can no longer be obtained in Patch 1.0.' },
+  'bleed ii': { severity: 'warn', replace: 'Open Wound II', notePt: 'Bleed I–IV não podem mais ser obtidas no Patch 1.0.', noteEn: 'Bleed I–IV can no longer be obtained in Patch 1.0.' },
+  'bleed iii': { severity: 'warn', replace: 'Open Wound II', notePt: 'Bleed I–IV não podem mais ser obtidas no Patch 1.0.', noteEn: 'Bleed I–IV can no longer be obtained in Patch 1.0.' },
+  'bleed iv': { severity: 'warn', replace: 'Open Wound II', notePt: 'Bleed I–IV não podem mais ser obtidas no Patch 1.0.', noteEn: 'Bleed I–IV can no longer be obtained in Patch 1.0.' },
+  'poison i': { severity: 'warn', replace: 'Deadly Poison II', notePt: 'Poison I–III não podem mais ser obtidas na 1.0 (use Deadly Poison I/II ou Escalating Poison).', noteEn: 'Poison I–III can no longer be obtained in 1.0 (use Deadly Poison I/II or Escalating Poison).' },
+  'poison ii': { severity: 'warn', replace: 'Deadly Poison II', notePt: 'Poison I–III não podem mais ser obtidas na 1.0.', noteEn: 'Poison I–III can no longer be obtained in 1.0.' },
+  'poison iii': { severity: 'warn', replace: 'Deadly Poison II', notePt: 'Poison I–III não podem mais ser obtidas na 1.0.', noteEn: 'Poison I–III can no longer be obtained in 1.0.' },
+  'pin ii': { severity: 'warn', replace: 'Pin', notePt: 'Pin II e Pin III foram removidas na 1.0 — use Pin (Tier I) ou Pinned.', noteEn: 'Pin II and Pin III were removed in 1.0 — use Pin (Tier I) or Pinned.' },
+  'pin iii': { severity: 'warn', replace: 'Pin', notePt: 'Pin II e Pin III foram removidas na 1.0 — use Pin (Tier I) ou Pinned.', noteEn: 'Pin II and Pin III were removed in 1.0 — use Pin (Tier I) or Pinned.' },
+  'pinpoint critical': { severity: 'warn', replace: 'Find Weakness', notePt: 'Pinpoint Critical não pode mais ser obtida na 1.0 — troque por Find Weakness ou Supercritical.', noteEn: 'Pinpoint Critical can no longer be obtained in 1.0 — use Find Weakness or Supercritical.' },
+  'inexorable critical': { severity: 'warn', replace: 'Supercritical', notePt: 'Inexorable Critical não pode mais ser obtida na 1.0.', noteEn: 'Inexorable Critical can no longer be obtained in 1.0.' },
+  'inexorable critical i': { severity: 'warn', replace: 'Supercritical', notePt: 'Inexorable Critical I/II não podem mais ser obtidas na 1.0.', noteEn: 'Inexorable Critical I/II can no longer be obtained in 1.0.' },
+  'inexorable critical ii': { severity: 'warn', replace: 'Supercritical', notePt: 'Inexorable Critical I/II não podem mais ser obtidas na 1.0.', noteEn: 'Inexorable Critical I/II can no longer be obtained in 1.0.' },
+  'avowed inexorable critical': { severity: 'warn', replace: 'Supercritical', notePt: 'Avowed Inexorable Critical não pode mais ser obtida na 1.0.', noteEn: 'Avowed Inexorable Critical can no longer be obtained in 1.0.' },
+  'armour break': { severity: 'warn', replace: 'Break Endurance', notePt: 'Armour Break I–III não podem mais ser obtidas na 1.0 (cópias antigas viraram Break Endurance).', noteEn: 'Armour Break I–III can no longer be obtained in 1.0 (existing copies behave like Break Endurance).' },
+  'armour break i': { severity: 'warn', replace: 'Break Endurance', notePt: 'Armour Break I–III não podem mais ser obtidas na 1.0.', noteEn: 'Armour Break I–III can no longer be obtained in 1.0.' },
+  'armour break ii': { severity: 'warn', replace: 'Break Endurance', notePt: 'Armour Break I–III não podem mais ser obtidas na 1.0.', noteEn: 'Armour Break I–III can no longer be obtained in 1.0.' },
+  'armour break iii': { severity: 'warn', replace: 'Break Endurance', notePt: 'Armour Break I–III não podem mais ser obtidas na 1.0.', noteEn: 'Armour Break I–III can no longer be obtained in 1.0.' },
+  'rapid attacks iii': { severity: 'warn', replace: 'Rapid Attacks II', notePt: 'Rapid Attacks III (Frantic Rapid Attacks) não pode mais ser obtida na 1.0 — use Rapid Attacks II.', noteEn: 'Rapid Attacks III (Frantic Rapid Attacks) can no longer be obtained in 1.0 — use Rapid Attacks II.' },
+  'frantic rapid attacks': { severity: 'warn', replace: 'Rapid Attacks II', notePt: 'Frantic Rapid Attacks (ex-Rapid Attacks III) não pode mais ser obtida na 1.0.', noteEn: 'Frantic Rapid Attacks (formerly Rapid Attacks III) can no longer be obtained in 1.0.' },
+  'projectile acceleration iii': { severity: 'warn', replace: 'Projectile Acceleration', notePt: 'Projectile Acceleration III (Ballistics) não pode mais ser obtida na 1.0.', noteEn: 'Projectile Acceleration III (Ballistics) can no longer be obtained in 1.0.' },
+  ballistics: { severity: 'warn', replace: 'Projectile Acceleration', notePt: 'Ballistics não pode mais ser obtida na 1.0.', noteEn: 'Ballistics can no longer be obtained in 1.0.' },
+  'alignment i': { severity: 'warn', replace: 'Longshot II', notePt: 'Alignment I–III não podem mais ser obtidas na 1.0.', noteEn: 'Alignment I–III can no longer be obtained in 1.0.' },
+  'alignment ii': { severity: 'warn', replace: 'Longshot II', notePt: 'Alignment I–III não podem mais ser obtidas na 1.0.', noteEn: 'Alignment I–III can no longer be obtained in 1.0.' },
+  'alignment iii': { severity: 'warn', replace: 'Longshot II', notePt: 'Alignment I–III não podem mais ser obtidas na 1.0.', noteEn: 'Alignment I–III can no longer be obtained in 1.0.' },
+  admixture: { severity: 'warn', replace: 'Elemental Armament II', notePt: 'Admixture não pode mais ser obtida na 1.0.', noteEn: 'Admixture can no longer be obtained in 1.0.' },
+  'barbs iii': { severity: 'warn', replace: 'Barbs II', notePt: 'Barbs III não pode mais ser obtida na 1.0.', noteEn: 'Barbs III can no longer be obtained in 1.0.' },
+  blindside: { severity: 'warn', replace: 'Surprise Attack', notePt: 'Blindside não pode mais ser obtida na 1.0.', noteEn: 'Blindside can no longer be obtained in 1.0.' },
+  'bounty ii': { severity: 'warn', replace: 'Efficiency II', notePt: 'Bounty II não pode mais ser obtida na 1.0.', noteEn: 'Bounty II can no longer be obtained in 1.0.' },
+  'branching fissures': { severity: 'warn', replace: 'Aftershock II', notePt: 'Branching Fissures I/II não podem mais ser obtidas na 1.0.', noteEn: 'Branching Fissures I/II can no longer be obtained in 1.0.' },
+  'branching fissures i': { severity: 'warn', replace: 'Aftershock II', notePt: 'Branching Fissures I/II não podem mais ser obtidas na 1.0.', noteEn: 'Branching Fissures I/II can no longer be obtained in 1.0.' },
+  'branching fissures ii': { severity: 'warn', replace: 'Aftershock II', notePt: 'Branching Fissures I/II não podem mais ser obtidas na 1.0.', noteEn: 'Branching Fissures I/II can no longer be obtained in 1.0.' },
+  "brutus' brain": { severity: 'warn', replace: 'Minion Mastery', notePt: "Brutus' Brain não pode mais ser obtida na 1.0.", noteEn: "Brutus' Brain can no longer be obtained in 1.0." },
+  "catha's brilliance": { severity: 'warn', replace: 'Arcane Surge', notePt: "Catha's Brilliance não pode mais ser obtida na 1.0.", noteEn: "Catha's Brilliance can no longer be obtained in 1.0." },
+  commiserate: { severity: 'warn', replace: 'Swift Affliction II', notePt: 'Commiserate não pode mais ser obtida na 1.0.', noteEn: 'Commiserate can no longer be obtained in 1.0.' },
+  'crackling barrier': { severity: 'warn', replace: 'Lightning Attunement', notePt: 'Crackling Barrier não pode mais ser obtida na 1.0.', noteEn: 'Crackling Barrier can no longer be obtained in 1.0.' },
+  excise: { severity: 'warn', replace: 'Cooldown Recovery II', notePt: 'Excise não pode mais ser obtida na 1.0.', noteEn: 'Excise can no longer be obtained in 1.0.' },
+  execrate: { severity: 'warn', replace: 'Heightened Curse', notePt: 'Execrate não pode mais ser obtida na 1.0.', noteEn: 'Execrate can no longer be obtained in 1.0.' },
+  incision: { severity: 'warn', replace: 'Open Wound II', notePt: 'Incision não pode mais ser obtida na 1.0.', noteEn: 'Incision can no longer be obtained in 1.0.' },
+  overreach: { severity: 'warn', replace: 'Magnified Area II', notePt: 'Overreach não pode mais ser obtida na 1.0.', noteEn: 'Overreach can no longer be obtained in 1.0.' },
+  overextend: { severity: 'warn', replace: 'Supercritical', notePt: 'Overextend não pode mais ser obtida (removida antes da 1.0).', noteEn: 'Overextend can no longer be obtained.' },
+  'persistent ground iii': { severity: 'warn', replace: 'Prolonged Duration II', notePt: 'Persistent Ground III não pode mais ser obtida na 1.0.', noteEn: 'Persistent Ground III can no longer be obtained in 1.0.' },
+  'practical magic ii': { severity: 'warn', replace: 'Efficiency II', notePt: 'Practical Magic II não pode mais ser obtida na 1.0.', noteEn: 'Practical Magic II can no longer be obtained in 1.0.' },
+  premeditation: { severity: 'warn', replace: 'Cooldown Recovery II', notePt: 'Premeditation não é mais craftável via Uncut Support Gem na 1.0.', noteEn: 'Premeditation can no longer be crafted from Uncut Support Gems in 1.0.' },
+  'reinforced totems i': { severity: 'warn', replace: 'Overabundance II', notePt: 'Reinforced Totems I/II não podem mais ser obtidas na 1.0.', noteEn: 'Reinforced Totems I/II can no longer be obtained in 1.0.' },
+  'reinforced totems ii': { severity: 'warn', replace: 'Overabundance II', notePt: 'Reinforced Totems I/II não podem mais ser obtidas na 1.0.', noteEn: 'Reinforced Totems I/II can no longer be obtained in 1.0.' },
+  'remnant potency iii': { severity: 'warn', replace: 'Remnant Potency II', notePt: 'Remnant Potency III não pode mais ser obtida na 1.0.', noteEn: 'Remnant Potency III can no longer be obtained in 1.0.' },
+  'rending apex': { severity: 'warn', replace: 'Brutality II', notePt: 'Rending Apex não pode mais ser obtida na 1.0.', noteEn: 'Rending Apex can no longer be obtained in 1.0.' },
+  'ricochet iii': { severity: 'warn', replace: 'Ricochet II', notePt: 'Ricochet III não pode mais ser obtida na 1.0 — use Ricochet II.', noteEn: 'Ricochet III can no longer be obtained in 1.0 — use Ricochet II.' },
+  'shock conduction ii': { severity: 'warn', replace: 'Shock Conduction I', notePt: 'Shock Conduction II não pode mais ser obtida — use Shock Conduction I.', noteEn: 'Shock Conduction II can no longer be obtained — use Shock Conduction I.' },
+  syzygy: { severity: 'warn', replace: 'Aftershock II', notePt: 'Syzygy não pode mais ser obtida na 1.0.', noteEn: 'Syzygy can no longer be obtained in 1.0.' },
+  'upwelling i': { severity: 'warn', replace: 'Clarity II', notePt: 'Upwelling I/II não podem mais ser obtidas na 1.0.', noteEn: 'Upwelling I/II can no longer be obtained in 1.0.' },
+  'upwelling ii': { severity: 'warn', replace: 'Clarity II', notePt: 'Upwelling I/II não podem mais ser obtidas na 1.0.', noteEn: 'Upwelling I/II can no longer be obtained in 1.0.' },
+  'urgent totems iii': { severity: 'warn', replace: 'Urgent Totems II', notePt: 'Urgent Totems III não pode mais ser obtida na 1.0.', noteEn: 'Urgent Totems III can no longer be obtained in 1.0.' },
+  'infernal legion iii': { severity: 'warn', replace: 'Infernal Legion II', notePt: 'Infernal Legion III não pode mais ser obtida — use Infernal Legion II.', noteEn: 'Infernal Legion III can no longer be obtained — use Infernal Legion II.' },
+  'overabundance iii': { severity: 'warn', replace: 'Overabundance II', notePt: 'Overabundance III não pode mais ser obtida — use Overabundance II.', noteEn: 'Overabundance III can no longer be obtained — use Overabundance II.' },
+  'prolonged duration iii': { severity: 'warn', replace: 'Prolonged Duration II', notePt: 'Prolonged Duration III não pode mais ser obtida — use Prolonged Duration II.', noteEn: 'Prolonged Duration III can no longer be obtained — use Prolonged Duration II.' },
+};
+
+const RENAMED_SUPPORTS_1_0: Record<string, { now: string; notePt: string; noteEn: string }> = {
+  'elemental armament iii': {
+    now: 'Elemental Confluence',
+    notePt: 'Na 1.0, Elemental Armament III virou Elemental Confluence e bloqueia Ailments (quebra Ignite/Freeze/Shock). Use Elemental Armament II na skill aplicadora.',
+    noteEn: 'In 1.0, Elemental Armament III became Elemental Confluence and blocks Ailments (breaks Ignite/Freeze/Shock). Use Elemental Armament II instead.',
+  },
+  'martial tempo': { now: 'Rapid Attacks II', notePt: 'Renomeada na 1.0 para Rapid Attacks I/II (Tier III removida).', noteEn: 'Renamed in 1.0 to Rapid Attacks I/II (Tier III removed).' },
+  'arcane tempo': { now: 'Rapid Casting II', notePt: 'Renomeada na 1.0 para Rapid Casting I/II.', noteEn: 'Renamed in 1.0 to Rapid Casting I/II.' },
+  scattershot: { now: 'Multishot II', notePt: 'Renomeada na 1.0 para Multishot I/II.', noteEn: 'Renamed in 1.0 to Multishot I/II.' },
+  ambush: { now: 'Find Weakness', notePt: 'Renomeada na 1.0 para Find Weakness.', noteEn: 'Renamed in 1.0 to Find Weakness.' },
+  blind: { now: 'Surprise Attack', notePt: 'Blind I foi renomeada na 1.0 para Surprise Attack (ou Blinding Potency).', noteEn: 'Blind I was renamed in 1.0 to Surprise Attack (or Blinding Potency).' },
+  'blind i': { now: 'Surprise Attack', notePt: 'Blind I foi renomeada na 1.0 para Surprise Attack.', noteEn: 'Blind I was renamed in 1.0 to Surprise Attack.' },
+  rupture: { now: 'Compound Fracture', notePt: 'Renomeada na 1.0 para Compound Fracture.', noteEn: 'Renamed in 1.0 to Compound Fracture.' },
+  overcharge: { now: 'Overamplification', notePt: 'Renomeada na 1.0 para Overamplification.', noteEn: 'Renamed in 1.0 to Overamplification.' },
+  'projectile deceleration': { now: 'Heavy Projectiles', notePt: 'Renomeada na 1.0 para Heavy Projectiles.', noteEn: 'Renamed in 1.0 to Heavy Projectiles.' },
+  'brutality iii': { now: 'Pure Brutality', notePt: 'Renomeada na 1.0 para Pure Brutality.', noteEn: 'Renamed in 1.0 to Pure Brutality.' },
+  'eternal flame iii': { now: 'Inferno', notePt: 'Renomeada na 1.0 para Inferno.', noteEn: 'Renamed in 1.0 to Inferno.' },
+  'accelerated growth ii': { now: 'Malignant Growth', notePt: 'Renomeada na 1.0 para Malignant Growth.', noteEn: 'Renamed in 1.0 to Malignant Growth.' },
+};
+
+function checkPatch10SupportStatus(gemName: string): Omit<SupportIssue, 'skillId' | 'skillName' | 'gemName'> | null {
+  const exact = normExact(gemName);
+  const removed = REMOVED_SUPPORTS_1_0[exact];
+  if (removed) {
+    return {
+      severity: removed.severity,
+      titlePt: `Suporte removido na 1.0: ${gemName} → troque por ${removed.replace}`,
+      titleEn: `Removed in Patch 1.0: ${gemName} → replace with ${removed.replace}`,
+      detailPt: `${removed.notePt} Sugestão 1.0: ${removed.replace}.`,
+      detailEn: `${removed.noteEn} Patch 1.0 replacement: ${removed.replace}.`,
+    };
+  }
+  const renamed = RENAMED_SUPPORTS_1_0[exact];
+  if (renamed) {
+    return {
+      severity: 'info',
+      titlePt: `Suporte renomeado na 1.0: ${gemName} → ${renamed.now}`,
+      titleEn: `Renamed in Patch 1.0: ${gemName} → ${renamed.now}`,
+      detailPt: renamed.notePt,
+      detailEn: renamed.noteEn,
+    };
+  }
+  return null;
+}
 
 function checkGemAntiSynergy(skillName: string, gemName: string): Omit<SupportIssue, 'skillId' | 'skillName' | 'gemName'> | null {
   const sk = skillName.toLowerCase();
   const gm = norm(gemName);
 
   // 1. Brutality em skills elementais/caos (zera dano elemental!)
-  if (gm === 'brutality' && ELEMENTAL_SKILL_HINTS.some((h) => sk.includes(h))) {
+  if ((gm === 'brutality' || gm === 'pure brutality') && ELEMENTAL_SKILL_HINTS.some((h) => sk.includes(h))) {
     return {
       severity: 'critical',
       titlePt: 'Quebra de dano: Brutality em habilidade Elemental',
       titleEn: 'Damage breaker: Brutality on Elemental skill',
-      detailPt: `${gemName} impede a habilidade de causar dano Elemental ou de Caos, anulando o dano principal de ${skillName}.`,
-      detailEn: `${gemName} prevents the skill from dealing Elemental or Chaos damage, breaking ${skillName}'s main damage.`,
+      detailPt: `${gemName} reduz ou impede a habilidade de causar dano Elemental/Caos, anulando o dano principal de ${skillName}.`,
+      detailEn: `${gemName} halves or prevents Elemental/Chaos damage, breaking ${skillName}'s main damage.`,
     };
   }
 
-  // 2. Elemental Focus em builds de Ignite / Herald of Ash / Exposure
-  if (gm === 'elemental focus' && IGNITE_OR_AILMENT_HINTS.some((h) => sk.includes(h))) {
+  // 2. Elemental Focus / Elemental Confluence (ex-Elemental Armament III) em builds de Ailment / Herald
+  if ((gm === 'elemental focus' || gm === 'elemental confluence') && IGNITE_OR_AILMENT_HINTS.some((h) => sk.includes(h))) {
     return {
       severity: 'critical',
-      titlePt: 'Quebra de sinergia: Elemental Focus bloqueia Ailments',
-      titleEn: 'Synergy breaker: Elemental Focus blocks Ailments',
-      detailPt: `${gemName} impede causar Ignite/Shock/Chill. Isso quebra a explosão do Herald of Ash e interações de queimadura.`,
-      detailEn: `${gemName} prevents inflicting Ignite/Shock/Chill, breaking Herald of Ash explosions and ailment synergies.`,
+      titlePt: `Quebra de sinergia: ${gemName} bloqueia Ailments`,
+      titleEn: `Synergy breaker: ${gemName} blocks Ailments`,
+      detailPt: `${gemName} impede causar Ignite/Shock/Freeze. Isso quebra explosões de Herald of Ash/Ice e interações de ailments em ${skillName}.`,
+      detailEn: `${gemName} prevents inflicting Ignite/Shock/Freeze, breaking Herald of Ash/Ice explosions and ailment synergies on ${skillName}.`,
     };
   }
 
@@ -206,25 +368,25 @@ export function extractGearProfile(equippedItems: Record<string, ParsedItem | un
 function checkGearAntiSynergy(skillName: string, gemName: string, gear: GearDamageProfile): Omit<SupportIssue, 'skillId' | 'skillName' | 'gemName'> | null {
   const gm = norm(gemName);
 
-  if (gm === 'brutality' && (gear.elementalSources.length || gear.chaosSources.length)) {
+  if ((gm === 'brutality' || gm === 'pure brutality') && (gear.elementalSources.length || gear.chaosSources.length)) {
     const sample = [...gear.elementalSources, ...gear.chaosSources].slice(0, 2).join(' | ');
     return {
       severity: 'critical',
-      titlePt: `PERIGO: ${gemName} remove o dano elemental/caos do seu equipamento!`,
-      titleEn: `DANGER: ${gemName} removes elemental/chaos damage from your equipped gear!`,
-      detailPt: `Seu equipamento atual possui dano Elemental/Caos (${sample}). A gema ${gemName} remove 100% desse dano em ${skillName}.`,
-      detailEn: `Your equipped gear deals Elemental/Chaos damage (${sample}). ${gemName} removes 100% of it on ${skillName}.`,
+      titlePt: `PERIGO: ${gemName} reduz/remove o dano elemental/caos do seu equipamento!`,
+      titleEn: `DANGER: ${gemName} halves/removes elemental/chaos damage from your equipped gear!`,
+      detailPt: `Seu equipamento atual possui dano Elemental/Caos (${sample}). A gema ${gemName} reduz severamente ou zera esse dano em ${skillName}.`,
+      detailEn: `Your equipped gear deals Elemental/Chaos damage (${sample}). ${gemName} severely reduces or removes it on ${skillName}.`,
     };
   }
 
-  if (gm === 'elemental focus' && gear.ailmentSources.length) {
+  if ((gm === 'elemental focus' || gm === 'elemental confluence') && gear.ailmentSources.length) {
     const sample = gear.ailmentSources.slice(0, 2).join(' | ');
     return {
       severity: 'critical',
       titlePt: `PERIGO: ${gemName} anula bônus de Ailment do equipamento`,
       titleEn: `DANGER: ${gemName} negates Ailment scaling on your gear`,
-      detailPt: `Seu equipamento possui sinergia de Ailments (${sample}), mas ${gemName} impede causar Ignite/Shock/Chill em ${skillName}.`,
-      detailEn: `Your equipped gear scales Ailments (${sample}), but ${gemName} prevents inflicting Ignite/Shock/Chill on ${skillName}.`,
+      detailPt: `Seu equipamento possui sinergia de Ailments (${sample}), mas ${gemName} impede causar Ignite/Shock/Freeze em ${skillName}.`,
+      detailEn: `Your equipped gear scales Ailments (${sample}), but ${gemName} prevents inflicting Ignite/Shock/Freeze on ${skillName}.`,
     };
   }
 
@@ -243,7 +405,7 @@ function checkGearAntiSynergy(skillName: string, gemName: string, gear: GearDama
 
 /**
  * Analisa a alocação atual de habilidades e gemas de suporte contra o guia `.build` e o equipamento real,
- * detectando gemas faltantes, nível insuficiente, duplicatas e gemas que quebram o dano.
+ * detectando gemas removidas/renomeadas na 1.0, faltantes, nível insuficiente, duplicatas e gemas que quebram o dano.
  */
 export function validateSkillSetup(
   skills: ParsedBuildSkill[],
@@ -308,6 +470,16 @@ export function validateSkillSetup(
         if (gInfo.attr === 'str') str++;
         else if (gInfo.attr === 'dex') dex++;
         else if (gInfo.attr === 'int') int++;
+      }
+
+      const patch10Status = checkPatch10SupportStatus(supName);
+      if (patch10Status) {
+        groupIssues.push({
+          ...patch10Status,
+          skillId: sk.id,
+          skillName: sk.name,
+          gemName: supName,
+        });
       }
 
       const gearAnti = checkGearAntiSynergy(sk.name, supName, gearProfile);

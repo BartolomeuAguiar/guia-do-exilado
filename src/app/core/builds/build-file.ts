@@ -90,14 +90,16 @@ export interface ParsedBuildGuide {
 }
 
 const ASCENDANCY_MAP: Record<string, { cls: string; asc: string }> = {
-  Mercenary1: { cls: 'Mercenary', asc: 'Witchhunter' },
-  Mercenary2: { cls: 'Mercenary', asc: 'Tactician' },
+  Mercenary1: { cls: 'Mercenary', asc: 'Tactician' },
+  Mercenary2: { cls: 'Mercenary', asc: 'Witchhunter' },
   Mercenary3: { cls: 'Mercenary', asc: 'Gemling Legionnaire' },
   Ranger1: { cls: 'Ranger', asc: 'Deadeye' },
   Ranger2: { cls: 'Ranger', asc: 'Pathfinder' },
+  Ranger3: { cls: 'Ranger', asc: 'Pathfinder' },
   Witch1: { cls: 'Witch', asc: 'Infernalist' },
   Witch2: { cls: 'Witch', asc: 'Blood Mage' },
   Witch3: { cls: 'Witch', asc: 'Lich' },
+  Witch3b: { cls: 'Witch', asc: 'Abyssal Lich' },
   Witch4: { cls: 'Witch', asc: 'Abyssal Lich' },
   Sorceress1: { cls: 'Sorceress', asc: 'Stormweaver' },
   Sorceress2: { cls: 'Sorceress', asc: 'Chronomancer' },
@@ -105,25 +107,61 @@ const ASCENDANCY_MAP: Record<string, { cls: string; asc: string }> = {
   Warrior1: { cls: 'Warrior', asc: 'Titan' },
   Warrior2: { cls: 'Warrior', asc: 'Warbringer' },
   Warrior3: { cls: 'Warrior', asc: 'Smith of Kitava' },
-  Monk1: { cls: 'Monk', asc: 'Invoker' },
-  Monk2: { cls: 'Monk', asc: 'Acolyte of Chayula' },
-  Monk3: { cls: 'Monk', asc: 'Martial Artist' },
+  Monk1: { cls: 'Monk', asc: 'Martial Artist' },
+  Monk2: { cls: 'Monk', asc: 'Invoker' },
+  Monk3: { cls: 'Monk', asc: 'Acolyte of Chayula' },
   Huntress1: { cls: 'Huntress', asc: 'Amazon' },
-  Huntress2: { cls: 'Huntress', asc: 'Ritualist' },
+  Huntress2: { cls: 'Huntress', asc: 'Spirit Walker' },
+  Huntress3: { cls: 'Huntress', asc: 'Ritualist' },
+  Duelist1: { cls: 'Duelist', asc: 'Master at Arms' },
+  Duelist2: { cls: 'Duelist', asc: 'Knight' },
+  Shadow1: { cls: 'Shadow', asc: 'Assassin' },
+  Shadow2: { cls: 'Shadow', asc: 'Infiltrator' },
   Druid1: { cls: 'Druid', asc: 'Oracle' },
   Druid2: { cls: 'Druid', asc: 'Shaman' },
 };
 
-/** Renomeações conhecidas entre Metadata IDs internos do PoE2 e os nomes atuais das gemas. */
+/** Mapeamentos exatos de Metadata leaf -> nome oficial da 1.0 (para gemas que mudaram de nome no Tier específico). */
+const EXACT_GEM_ID_ALIASES: Record<string, string> = {
+  PrimalArmamentThree: 'Elemental Confluence',
+  BrutalityThree: 'Pure Brutality',
+  EternalFlameThree: 'Inferno',
+  AcceleratedGrowthTwo: 'Malignant Growth',
+  MartialTempoThree: 'Frantic Rapid Attacks',
+  AccelerationThree: 'Ballistics',
+  InevitableCriticalTwo: 'Avowed Inexorable Critical',
+  ColdPenetration: 'Cold Penetration',
+  FirePenetration: 'Fire Penetration',
+  LightningPenetration: 'Lightning Penetration',
+};
+
+/** Renomeações conhecidas entre Metadata IDs internos do PoE2 e os nomes atuais das gemas (Patch 1.0). */
 const GEM_ID_ALIASES: Record<string, string> = {
   Scattershot: 'Multishot',
   PrimalArmament: 'Elemental Armament',
   ConcentratedEffect: 'Concentrated Area',
   MagnifiedEffect: 'Magnified Area',
-  Expedite: 'Compressed Duration',
+  Expedite: 'Short Fuse',
+  Suffuse: 'Encroaching Ground',
+  Overpower: 'Stun',
+  MirageArcher: 'Projected Mirage',
   Persistence: 'Prolonged Duration',
   Ingenuity: 'Cooldown Recovery',
   StripAway: 'Potent Exposure',
+  MartialTempo: 'Rapid Attacks',
+  ArcaneTempo: 'Rapid Casting',
+  Ambush: 'Find Weakness',
+  Blind: 'Surprise Attack',
+  Rupture: 'Compound Fracture',
+  Overcharge: 'Overamplification',
+  Deceleration: 'Heavy Projectiles',
+  Acceleration: 'Projectile Acceleration',
+  CoursingCurrent: 'Shock Conduction',
+  Domain: 'Persistent Ground',
+  Envenom: 'Poison',
+  Lacerate: 'Bleed',
+  Splinter: 'Armour Break',
+  InevitableCritical: 'Inexorable Critical',
   AscendancyVirtuousBarrier: 'Virtuous Barrier',
 };
 
@@ -148,6 +186,10 @@ export function gemNameFromId(id: string): { name: string; isSupport: boolean } 
   const leaf = id.split('/').pop() ?? id;
   const isSupport = leaf.startsWith('SupportGem');
   let core = leaf.replace(/^(SkillGem|SupportGem)/, '');
+
+  if (EXACT_GEM_ID_ALIASES[core]) {
+    return { name: EXACT_GEM_ID_ALIASES[core], isSupport };
+  }
 
   let tierSuffix = '';
   for (const [word, roman] of Object.entries(ROMAN_SUFFIX)) {

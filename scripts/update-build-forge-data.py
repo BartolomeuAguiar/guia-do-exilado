@@ -615,6 +615,53 @@ def main():
     size_kb = os.path.getsize(out_path) / 1024.0
     print(f"Wrote {out_path} ({size_kb:.1f} KB)")
 
+    write_guia_gems_json(active_skills, support_gems)
+
+
+def write_guia_gems_json(active_skills: list, support_gems: list):
+    """Syncs public/data/gems.json (used by native Build Tracker) with verified Patch 1.0 obtainable gems."""
+    color_to_attr = {"r": "str", "g": "dex", "b": "int"}
+    entries = []
+    seen = set()
+
+    for sk in active_skills:
+        name_l = (sk.get("name") or "").strip().lower()
+        gtype = "spirit" if sk.get("gemType") == "spirit" else "skill"
+        key = (name_l, gtype)
+        if not name_l or key in seen:
+            continue
+        seen.add(key)
+        entries.append({
+            "name": name_l,
+            "type": gtype,
+            "tier": int(sk.get("tier") or 0),
+            "attr": color_to_attr.get(sk.get("color", ""), "none"),
+        })
+
+    for sp in support_gems:
+        name_l = (sp.get("name") or "").strip().lower()
+        key = (name_l, "support")
+        if not name_l or key in seen:
+            continue
+        seen.add(key)
+        entries.append({
+            "name": name_l,
+            "type": "support",
+            "tier": int(sp.get("tier") or 0),
+            "attr": color_to_attr.get(sp.get("color", ""), "none"),
+        })
+
+    entries.sort(key=lambda x: (x["name"], x["type"]))
+    gems_out_path = os.path.join(BASE_DIR, "public", "data", "gems.json")
+    payload = {
+        "_source": "RePoE PoE2 1.0.0 (Conquerors of Wraeclast) — apenas gemas ativas, de espírito e suportes obteníveis na 1.0 (Uncut Tiers I-V, Lineage e Kalguuran Runeforged).",
+        "gems": entries,
+    }
+    with open(gems_out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"Wrote {gems_out_path} ({len(entries)} verified Patch 1.0 gems)")
+
 
 if __name__ == "__main__":
     main()
