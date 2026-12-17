@@ -7,7 +7,7 @@
 
     <nav class="topnav" [attr.aria-label]="'nav.groups' | t">
       @if (openGroup(); as g) {
-        <div class="nav-open" [attr.aria-label]="g.label | t" role="group">
+        <div class="nav-open" appSlideInd=".sub-item.active" [attr.aria-label]="g.label | t" role="group">
           <button type="button" class="nav-back" (click)="backToGroups()" [title]="'nav.backHint' | t">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
             {{ 'nav.back' | t }}
@@ -24,7 +24,7 @@
           }
         </div>
       } @else {
-        <div class="nav-groups">
+        <div class="nav-groups" appSlideInd=".nav-item.active">
           @for (g of groups; track g.id) {
             <button type="button" class="nav-item" [class.active]="current()?.group?.id === g.id" [attr.aria-current]="current()?.group?.id === g.id ? 'true' : null" (click)="showGroup(g)">
               {{ g.label | t }}

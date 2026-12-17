@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from './icon.component';
+import { SlideIndicatorDirective } from './slide-indicator.directive';
 
 export interface SideNavItem {
   id: string;
@@ -28,7 +29,7 @@ const collapsedState = signal(savedCollapsed());
 
 @Component({
   selector: 'app-side-nav',
-  imports: [TPipe, IconComponent],
+  imports: [TPipe, IconComponent, SlideIndicatorDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './side-nav.component.html',
   styleUrl: './side-nav.component.scss',

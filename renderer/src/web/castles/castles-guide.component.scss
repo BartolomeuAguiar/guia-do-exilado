@@ -51,6 +51,7 @@
   object-position: 0% 45%;
   filter: saturate(1.1) contrast(1.05);
   animation: drift 40s ease-in-out infinite alternate;
+  animation-play-state: var(--loop-play, running);
 }
 .banner-in {
   position: relative;
@@ -174,6 +175,7 @@ h2 {
   box-shadow: 0 0 10px 2px rgba(255, 140, 60, 0.8);
   opacity: 0;
   animation: rise 9s linear infinite;
+  animation-play-state: var(--loop-play, running);
   &.e1 { left: 12%; animation-delay: 0s; }
   &.e2 { left: 30%; animation-delay: 2.2s; animation-duration: 11s; }
   &.e3 { left: 48%; animation-delay: 4.5s; }
@@ -318,6 +320,7 @@ b {
   background: radial-gradient(circle at 35% 30%, #ffb9a8, #c8392b 55%, #5a0f0a);
   color: #fff0ea;
   animation: war-pulse 2.2s ease-in-out infinite;
+  animation-play-state: var(--loop-play, running);
 }
 .stop-card {
   flex: 1;

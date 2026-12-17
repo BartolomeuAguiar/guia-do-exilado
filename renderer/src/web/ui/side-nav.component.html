@@ -1,4 +1,4 @@
-<nav class="side" [attr.aria-label]="title() | t">
+<nav class="side" [attr.aria-label]="title() | t" appSlideInd=".side-item.on:not(.accent)" slideAxis="y">
   <div class="side-head">
     @if (!collapsed()) {
       <span class="side-title">{{ title() | t }}</span>

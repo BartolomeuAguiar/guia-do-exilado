@@ -45,11 +45,12 @@
 
 .skel {
   height: 12.5rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
   background: linear-gradient(90deg, var(--panel) 0%, var(--panel-2) 50%, var(--panel) 100%);
   background-size: 200% 100%;
   animation: cw-skel 1.4s linear infinite;
+  animation-play-state: var(--loop-play, running);
   &.strip {
     height: 4rem;
   }

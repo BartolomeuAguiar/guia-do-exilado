@@ -24,6 +24,8 @@ import { IntroComponent } from '../ui/intro.component';
 import { CraftDataService } from '../craft/craft-data.service';
 import { CastlesService } from '../castles/castles.service';
 import { CastlesCrestComponent } from '../castles/castles-art.component';
+import { MotionService } from '../ui/motion.service';
+import { SlideIndicatorDirective } from '../ui/slide-indicator.directive';
 import { NAV_GROUPS, NavGroup, NavGroupId, NavLink, findNav, linkKey } from './nav-groups';
 
 // Same limits as appZoom() in main/src/windowing/zoom.cjs.
@@ -33,7 +35,7 @@ const CAPTION_BUTTONS_PX = 138;
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TPipe, IconComponent, EmblemComponent, ChannelBadgeComponent, PartnerBadgeComponent, IntroComponent, CastlesCrestComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TPipe, IconComponent, EmblemComponent, ChannelBadgeComponent, PartnerBadgeComponent, IntroComponent, CastlesCrestComponent, SlideIndicatorDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
@@ -100,6 +102,7 @@ export class ShellComponent {
       if (!cfg.config().ui.welcomed) void this.router.navigateByUrl('/ajuda?tab=inicio');
       welcome.destroy();
     });
+    inject(MotionService).start();
     inject(HudSyncService).init();
     inject(FollowService).init();
     this.lootfilterNotice.init();

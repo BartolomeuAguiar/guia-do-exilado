@@ -8,7 +8,7 @@
   align-items: center;
   min-height: 13.5rem;
   border: 1px solid var(--line-2);
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
   background: #120f0d;
   &::before {
@@ -114,7 +114,7 @@ h1 {
 .lg {
   padding: 5px 12px;
   border: 1px solid var(--line-2);
-  border-radius: 8px;
+  border-radius: 10px;
   background: #0e0c0bcc;
   color: var(--muted);
   font-family: var(--font-body);
@@ -124,13 +124,14 @@ h1 {
     color: var(--text);
   }
   &.on {
-    border-color: var(--copper);
+    border-color: var(--copper-dim);
     color: var(--copper-2);
   }
 }
 
+// background-color only, so the global button gradient and sheen stay.
 .refresh {
-  background: #0e0c0bcc;
+  background-color: #0e0c0bcc;
 }
 
 // The guide button is the first thing a newcomer should find, so it glows like the Help button in the top bar.
@@ -152,6 +153,7 @@ h1 {
   cursor: pointer;
   box-shadow: 0 0 12px rgba(255, 155, 74, 0.35), inset 0 1px 0 rgba(255, 224, 180, 0.25);
   animation: how-glow 2.4s ease-in-out infinite;
+  animation-play-state: var(--loop-play, running);
   transition: transform 0.15s ease, border-color 0.15s ease;
   &:hover,
   &:focus-visible {
