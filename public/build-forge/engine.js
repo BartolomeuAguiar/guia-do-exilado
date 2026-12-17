@@ -530,7 +530,7 @@
 
       if (profile.weaponClass === "Bow") {
         if (impL.includes("chaos damage") && profile.isElemental) {
-          bad = "Implícito de dano Caos oculto não escala com Cold Penetration/Elemental nem gera Freeze — armadilha apesar do nível 79.";
+          bad = "Implícito de dano Caos oculto não escala com Elemental Penetration nem gera Freeze — armadilha apesar do nível 79.";
           s -= 120;
         } else if (impL.includes("poison") && profile.isElemental) {
           bad = "Implícito de Poison Stacks inútil em builds elementais puras de Gelo.";
@@ -606,7 +606,7 @@
             bad = "Implícito de Poison Magnitude não ajuda dano de Gelo/Hit.";
             s -= 100;
           } else if (impL.includes("fire") && profile.primaryElement === "cold") {
-            bad = "Implícito de dano Fogo fora do elemento principal (Cold) — perde sinergia com Cold Penetration e Freeze.";
+            bad = "Implícito de dano Fogo fora do elemento principal (Cold) — perde sinergia com Elemental Penetration/Cold Exposure e Freeze.";
             s -= 90;
           } else if (impL.includes("stun") && profile.reliesOnFreeze) {
             bad = "Stun Buildup compete com Freeze; muito inferior a Crit, Attack Speed ou Projectile Speed.";
@@ -744,7 +744,7 @@
       avoidMods.push({
         mod: "Flat Fire / Lightning Damage no lugar de Flat Cold ou Flat Physical",
         severity: "MÉDIO",
-        reason: `Dano de Fogo/Raio não contribui para Freeze buildup (só dano Cold congela) e não se beneficia de Cold Penetration ou Cold Exposure.`,
+        reason: `Dano de Fogo/Raio não contribui para Freeze buildup (só dano Cold congela) e não se beneficia de Elemental Penetration com Cold Exposure.`,
       });
     }
     if (profile.isAttack) {
@@ -1903,7 +1903,7 @@
             [
               ["Second Wind II", "Mais usos de Barrage em sequência durante fases de chefe."],
               ["Cooldown Recovery II", "Reduz o tempo de recarga para encaixar em toda rotação."],
-              ["Premeditation", "Dá bônus de dano direto no ataque fortalecido pelo Barrage."],
+              ["Perpetual Charge", "Chance de não consumir Frenzy Charges ao ativar o Barrage."],
               ["Prolonged Duration II", "Mais folga para soltar o disparo fortalecido no timing certo."],
             ]
           )
@@ -1930,7 +1930,7 @@
             [
               ["Second Wind II", "Mais cargas de Barrage em chefes."],
               ["Cooldown Recovery II", "Recarga rápida para repetir o burst."],
-              ["Premeditation", "Amplifica o dano do disparo fortalecido."],
+              ["Perpetual Charge", "Chance de preservar Frenzy Charges ao disparar o burst."],
             ]
           )
         );
@@ -1942,7 +1942,7 @@
           "Combo · Burst de Dano Elemental",
           "Plante no chão durante fases de DPS em chefes para ganhar dano extra de Raio e Split nos projéteis.",
           [
-            ["Premeditation", "Potencializa as magias disparadas dentro da tempestade."],
+            ["Efficiency II", "Reduz o alto custo contínuo de Mana enquanto a tempestade está ativa."],
             ["Magnified Area II", "Aumenta o círculo seguro para você se reposicionar sem sair do buff."],
             ["Cooldown Recovery II", "Reduz o cooldown entre janelas de burst."],
           ]
@@ -1979,7 +1979,7 @@
           "Warcry · Empower & Aftershock",
           "Grite antes do Sunder ou Hammer of the Gods para garantir Aftershock dobrado e empurrar inimigos próximos.",
           [
-            ["Premeditation", "Aumenta o dano do ataque fortalecido pelo grito."],
+            ["Cooldown Recovery II", "Reduz o cooldown do grito para fortalecer quase todo Slam."],
             ["Enraged Warcry II", "Consome Rage para dar ainda mais multiplicador ao próximo Slam."],
             ["Raging Cry", "Gera Rage instantâneo ao gritar perto de inimigos/chefes."],
             ["Second Wind II", "Permite encadear warcries em sequência."],
@@ -1992,7 +1992,7 @@
           "Warcry · Dano Extra de Fogo",
           "Fortalece seu próximo Slam com dano extra de Fogo e explode inimigos mortos para acelerar muito o clear.",
           [
-            ["Premeditation", "Amplifica o próximo Slam fortalecido."],
+            ["Cooldown Recovery II", "Mantém o grito disponível em praticamente todo pack/boss."],
             ["Enraged Warcry II", "Converte Rage em burst adicional no chefe."],
             ["Raging Cry", "Mantém o Rage sempre cheio em lutas."],
             ["Corrupting Cry II", "Adiciona Corrupted Blood contínuo ao gritar em packs."],

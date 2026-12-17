@@ -1,7 +1,7 @@
 /**
  * PoE 2 Build Forge 1.0 — 7-Pillar Build Health Auditor & Adjustment Engine.
  * Cross-checks an imported NormalizedBuild against the official Patch 1.0 dataset
- * (4,916 passive tree nodes, 292 skills, 692 supports, 1,015 item bases) and
+ * (4,916 passive tree nodes, 291 skills, 583 obtainable 1.0 supports, 1,015 item bases) and
  * PoE2ForgeEngine anti-synergy rules to surface flaws & concrete Before -> After fixes.
  */
 
@@ -17,13 +17,149 @@
       note: "Na 1.0, Elemental Armament III foi renomeada para Elemental Confluence e bloqueia Ailments Elementais (quebra Freeze/Shock/Ignite). Use Elemental Armament II na skill aplicadora.",
     },
     "martial tempo": {
-      now: "Rapid Attacks",
-      note: "Na 1.0, Martial Tempo foi atualizada para a família Rapid Attacks I/II/III.",
+      now: "Rapid Attacks II",
+      note: "Na 1.0, Martial Tempo foi atualizada para Rapid Attacks I/II (Rapid Attacks III foi removida).",
+    },
+    "arcane tempo": {
+      now: "Rapid Casting II",
+      note: "Na 1.0, Arcane Tempo foi atualizada para a família Rapid Casting I/II.",
     },
     "scattershot": {
-      now: "Multishot",
+      now: "Multishot II",
       note: "Na 1.0, Scattershot foi renomeada para a família Multishot I/II.",
     },
+    "ambush": {
+      now: "Find Weakness",
+      note: "Na 1.0, Ambush foi renomeada para Find Weakness.",
+    },
+    "blind": {
+      now: "Surprise Attack",
+      note: "Na 1.0, Blind I foi renomeada para Surprise Attack (ou Blinding Potency para foco em Blind).",
+    },
+    "blind i": {
+      now: "Surprise Attack",
+      note: "Na 1.0, Blind I foi renomeada para Surprise Attack.",
+    },
+    "rupture": {
+      now: "Compound Fracture",
+      note: "Na 1.0, Rupture foi renomeada para Compound Fracture.",
+    },
+    "overcharge": {
+      now: "Overamplification",
+      note: "Na 1.0, Overcharge foi renomeada para Overamplification.",
+    },
+    "projectile deceleration": {
+      now: "Heavy Projectiles",
+      note: "Na 1.0, Projectile Deceleration foi renomeada para Heavy Projectiles.",
+    },
+    "brutality iii": {
+      now: "Pure Brutality",
+      note: "Na 1.0, Brutality III foi renomeada para Pure Brutality.",
+    },
+    "eternal flame iii": {
+      now: "Inferno",
+      note: "Na 1.0, Eternal Flame III foi renomeada para Inferno.",
+    },
+    "accelerated growth ii": {
+      now: "Malignant Growth",
+      note: "Na 1.0, Accelerated Growth II foi renomeada para Malignant Growth.",
+    },
+  };
+
+  // Official Patch 1.0 (and pre-1.0) retired/unobtainable support gems
+  const REMOVED_GEMS_1_0 = {
+    "volatility": {
+      severity: "CRÍTICO",
+      replace: "Elemental Armament II",
+      note: "Volatility foi completamente removida na 1.0 e cópias existentes são DELETADAS ao fazer login.",
+    },
+    "volatile power": {
+      severity: "CRÍTICO",
+      replace: "Supercritical",
+      note: "Volatile Power foi removida junto com a mecânica Volatility na 1.0 e deletada ao logar.",
+    },
+    "catharsis": {
+      severity: "CRÍTICO",
+      replace: "Efficiency II",
+      note: "Catharsis foi removida na 1.0 (deletada ao fazer login).",
+    },
+    "cold penetration": {
+      severity: "ALTO",
+      replace: "Elemental Penetration",
+      note: "Cold Penetration não pode mais ser obtida na 1.0 — foi fundida na nova gema Elemental Penetration.",
+    },
+    "fire penetration": {
+      severity: "ALTO",
+      replace: "Elemental Penetration",
+      note: "Fire Penetration não pode mais ser obtida na 1.0 — foi fundida na nova gema Elemental Penetration.",
+    },
+    "fire penetration ii": {
+      severity: "ALTO",
+      replace: "Elemental Penetration",
+      note: "Fire Penetration II não pode mais ser obtida na 1.0 — substituída por Elemental Penetration.",
+    },
+    "lightning penetration": {
+      severity: "ALTO",
+      replace: "Elemental Penetration",
+      note: "Lightning Penetration não pode mais ser obtida na 1.0 — foi fundida na nova gema Elemental Penetration.",
+    },
+    "bleed i": { severity: "ALTO", replace: "Open Wound II", note: "Bleed I–IV não podem mais ser obtidas na 1.0 (sangramento agora vem de skills nativas/árvore/Open Wound)." },
+    "bleed ii": { severity: "ALTO", replace: "Open Wound II", note: "Bleed I–IV não podem mais ser obtidas na 1.0." },
+    "bleed iii": { severity: "ALTO", replace: "Open Wound II", note: "Bleed I–IV não podem mais ser obtidas na 1.0." },
+    "bleed iv": { severity: "ALTO", replace: "Open Wound II", note: "Bleed I–IV não podem mais ser obtidas na 1.0." },
+    "poison i": { severity: "ALTO", replace: "Deadly Poison II", note: "Poison I–III não podem mais ser obtidas na 1.0 (use Deadly Poison I/II ou Escalating Poison)." },
+    "poison ii": { severity: "ALTO", replace: "Deadly Poison II", note: "Poison I–III não podem mais ser obtidas na 1.0." },
+    "poison iii": { severity: "ALTO", replace: "Deadly Poison II", note: "Poison I–III não podem mais ser obtidas na 1.0." },
+    "pin ii": { severity: "ALTO", replace: "Pin", note: "Pin II e Pin III não podem mais ser obtidas na 1.0 — use Pin (Tier I) ou Pinned." },
+    "pin iii": { severity: "ALTO", replace: "Pin", note: "Pin II e Pin III não podem mais ser obtidas na 1.0 — use Pin (Tier I) ou Pinned." },
+    "pinpoint critical": { severity: "ALTO", replace: "Find Weakness", note: "Pinpoint Critical não pode mais ser obtida na 1.0 — troque por Find Weakness ou Supercritical." },
+    "inexorable critical": { severity: "ALTO", replace: "Supercritical", note: "Inexorable Critical não pode mais ser obtida na 1.0." },
+    "inexorable critical i": { severity: "ALTO", replace: "Supercritical", note: "Inexorable Critical I/II não podem mais ser obtidas na 1.0." },
+    "inexorable critical ii": { severity: "ALTO", replace: "Supercritical", note: "Inexorable Critical I/II não podem mais ser obtidas na 1.0." },
+    "avowed inexorable critical": { severity: "ALTO", replace: "Supercritical", note: "Avowed Inexorable Critical não pode mais ser obtida na 1.0." },
+    "armour break": { severity: "ALTO", replace: "Break Endurance", note: "Armour Break I–III não podem mais ser obtidas na 1.0 (cópias antigas viraram Break Endurance)." },
+    "armour break i": { severity: "ALTO", replace: "Break Endurance", note: "Armour Break I–III não podem mais ser obtidas na 1.0." },
+    "armour break ii": { severity: "ALTO", replace: "Break Endurance", note: "Armour Break I–III não podem mais ser obtidas na 1.0." },
+    "armour break iii": { severity: "ALTO", replace: "Break Endurance", note: "Armour Break I–III não podem mais ser obtidas na 1.0." },
+    "rapid attacks iii": { severity: "ALTO", replace: "Rapid Attacks II", note: "Rapid Attacks III (Frantic Rapid Attacks) não pode mais ser obtida na 1.0 — use Rapid Attacks II." },
+    "frantic rapid attacks": { severity: "ALTO", replace: "Rapid Attacks II", note: "Frantic Rapid Attacks (ex-Rapid Attacks III) não pode mais ser obtida na 1.0 — use Rapid Attacks II." },
+    "projectile acceleration iii": { severity: "ALTO", replace: "Projectile Acceleration", note: "Projectile Acceleration III (Ballistics) não pode mais ser obtida na 1.0." },
+    "ballistics": { severity: "ALTO", replace: "Projectile Acceleration", note: "Ballistics não pode mais ser obtida na 1.0." },
+    "alignment i": { severity: "ALTO", replace: "Longshot II", note: "Alignment I–III não podem mais ser obtidas na 1.0." },
+    "alignment ii": { severity: "ALTO", replace: "Longshot II", note: "Alignment I–III não podem mais ser obtidas na 1.0." },
+    "alignment iii": { severity: "ALTO", replace: "Longshot II", note: "Alignment I–III não podem mais ser obtidas na 1.0." },
+    "admixture": { severity: "ALTO", replace: "Elemental Armament II", note: "Admixture não pode mais ser obtida na 1.0." },
+    "barbs iii": { severity: "ALTO", replace: "Barbs II", note: "Barbs III não pode mais ser obtida na 1.0." },
+    "blindside": { severity: "ALTO", replace: "Surprise Attack", note: "Blindside não pode mais ser obtida na 1.0." },
+    "bounty ii": { severity: "ALTO", replace: "Efficiency II", note: "Bounty II não pode mais ser obtida na 1.0." },
+    "branching fissures": { severity: "ALTO", replace: "Aftershock II", note: "Branching Fissures I/II não podem mais ser obtidas na 1.0." },
+    "branching fissures i": { severity: "ALTO", replace: "Aftershock II", note: "Branching Fissures I/II não podem mais ser obtidas na 1.0." },
+    "branching fissures ii": { severity: "ALTO", replace: "Aftershock II", note: "Branching Fissures I/II não podem mais ser obtidas na 1.0." },
+    "brutus' brain": { severity: "ALTO", replace: "Minion Mastery", note: "Brutus' Brain não pode mais ser obtida na 1.0." },
+    "catha's brilliance": { severity: "ALTO", replace: "Arcane Surge", note: "Catha's Brilliance não pode mais ser obtida na 1.0." },
+    "commiserate": { severity: "ALTO", replace: "Swift Affliction II", note: "Commiserate não pode mais ser obtida na 1.0." },
+    "crackling barrier": { severity: "ALTO", replace: "Lightning Attunement", note: "Crackling Barrier não pode mais ser obtida na 1.0." },
+    "excise": { severity: "ALTO", replace: "Cooldown Recovery II", note: "Excise não pode mais ser obtida na 1.0." },
+    "execrate": { severity: "ALTO", replace: "Heightened Curse", note: "Execrate não pode mais ser obtida na 1.0." },
+    "incision": { severity: "ALTO", replace: "Open Wound II", note: "Incision não pode mais ser obtida na 1.0." },
+    "overreach": { severity: "ALTO", replace: "Magnified Area II", note: "Overreach não pode mais ser obtida na 1.0." },
+    "overextend": { severity: "ALTO", replace: "Supercritical", note: "Overextend não pode mais ser obtida (removida antes da 1.0)." },
+    "persistent ground iii": { severity: "ALTO", replace: "Prolonged Duration II", note: "Persistent Ground III não pode mais ser obtida na 1.0." },
+    "practical magic ii": { severity: "ALTO", replace: "Efficiency II", note: "Practical Magic II não pode mais ser obtida na 1.0." },
+    "premeditation": { severity: "ALTO", replace: "Cooldown Recovery II", note: "Premeditation não é mais craftável via Uncut Support Gem na 1.0." },
+    "reinforced totems i": { severity: "ALTO", replace: "Overabundance II", note: "Reinforced Totems I/II não podem mais ser obtidas na 1.0." },
+    "reinforced totems ii": { severity: "ALTO", replace: "Overabundance II", note: "Reinforced Totems I/II não podem mais ser obtidas na 1.0." },
+    "remnant potency iii": { severity: "ALTO", replace: "Remnant Potency II", note: "Remnant Potency III não pode mais ser obtida na 1.0." },
+    "rending apex": { severity: "ALTO", replace: "Brutality II", note: "Rending Apex não pode mais ser obtida na 1.0." },
+    "ricochet iii": { severity: "ALTO", replace: "Ricochet II", note: "Ricochet III não pode mais ser obtida na 1.0 — use Ricochet II." },
+    "shock conduction ii": { severity: "ALTO", replace: "Shock Conduction I", note: "Shock Conduction II não pode mais ser obtida — use Shock Conduction I." },
+    "syzygy": { severity: "ALTO", replace: "Aftershock II", note: "Syzygy não pode mais ser obtida na 1.0." },
+    "upwelling i": { severity: "ALTO", replace: "Clarity II", note: "Upwelling I/II não podem mais ser obtidas na 1.0." },
+    "upwelling ii": { severity: "ALTO", replace: "Clarity II", note: "Upwelling I/II não podem mais ser obtidas na 1.0." },
+    "urgent totems iii": { severity: "ALTO", replace: "Urgent Totems II", note: "Urgent Totems III não pode mais ser obtida na 1.0." },
+    "infernal legion iii": { severity: "ALTO", replace: "Infernal Legion II", note: "Infernal Legion III não pode mais ser obtida — use Infernal Legion II." },
+    "overabundance iii": { severity: "ALTO", replace: "Overabundance II", note: "Overabundance III não pode mais ser obtida — use Overabundance II." },
+    "prolonged duration iii": { severity: "ALTO", replace: "Prolonged Duration II", note: "Prolonged Duration III não pode mais ser obtida — use Prolonged Duration II." },
   };
 
   function norm(str) {
@@ -444,10 +580,34 @@
       });
     }
 
-    // Check renamed 1.0 gems across all groups
+    // Check removed/retired and renamed 1.0 gems across all groups
     for (const grp of parsedGroups) {
       for (const sp of grp.supports) {
-        const rn = RENAMED_GEMS_1_0[norm(sp.raw.name)];
+        const rawNorm = norm(String(sp.raw.name || "").replace(/\s+Support$/i, ""));
+        const rm = REMOVED_GEMS_1_0[rawNorm];
+        if (rm) {
+          sp.isRemoved10 = true;
+          const replObj = lookups.supByName.get(norm(rm.replace)) || null;
+          addFinding({
+            pillar: "Patch 1.0",
+            severity: rm.severity,
+            title: `Suporte removido na 1.0 em ${grp.label}: ${sp.raw.name}`,
+            detail: rm.note,
+            fix: `Substitua ${sp.raw.name} por ${rm.replace} (suporte ativo e craftável no Patch 1.0).`,
+          });
+          addAdjustment({
+            pillar: "Patch 1.0",
+            severity: rm.severity,
+            before: `${grp.label}: ${sp.raw.name} (Removida 1.0)`,
+            after: `${grp.label}: ${rm.replace}`,
+            beforeIcon: "",
+            afterIcon: (replObj && replObj.icon) || "",
+            iconKind: "gem",
+            impact: rm.note,
+          });
+          continue;
+        }
+        const rn = RENAMED_GEMS_1_0[rawNorm];
         if (rn) {
           addFinding({
             pillar: "Patch 1.0",
@@ -498,6 +658,7 @@
         let replCursor = 0;
 
         for (const sp of grp.supports) {
+          if (sp.isRemoved10) continue;
           const spObj = sp.obj;
           const spName = spObj ? spObj.name : sp.raw.name;
           const spFam = stripRomanTier(spName);

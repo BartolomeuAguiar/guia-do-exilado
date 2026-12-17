@@ -297,28 +297,60 @@ def extract_stat_texts(sk: dict) -> list:
     return texts
 
 
-def build_gems(sg_raw: dict, skills_raw: dict):
+DEV_PLACEHOLDER_MARKERS = ("[DNT", "UNUSED", "Coming Soon", "Unimplemented")
+
+
+def is_dev_placeholder(name: str) -> bool:
+    return any(tok in name for tok in DEV_PLACEHOLDER_MARKERS)
+
+
+def build_gems(sg_raw: dict, skills_raw: dict, bases_raw: dict):
     active_skills = []
     support_gems = []
     support_id_to_name = {}
+    valid_support_ids = set()
 
-    # First map support gem IDs -> display names
+    # First identify genuinely obtainable Patch 1.0 support gems:
+    # - Uncut Support Gems (crafting_level > 0, Tiers I-V)
+    # - Lineage Support Gems (is_lineage == True, drop-only endgame supports)
+    # - Kalguuran Runeforged Support Gems ('runeforged' base item tag)
+    # Excludes all retired/removed supports (crafting_level == 0, non-lineage, non-runeforged)
+    # such as Bleed I-IV, Poison I-III, Pin II-III, Pinpoint Critical, Volatility, Catharsis,
+    # Armour Break I-III, Fire/Cold/Lightning Penetration legacy copies, etc., plus [DNT] entries.
     for gid, g in sg_raw.items():
         bi = g.get("base_item") or {}
         if bi.get("release_state") != "released":
             continue
-        if g.get("gem_type") == "support":
-            name = bi.get("display_name") or ""
-            if name:
-                support_id_to_name[gid] = name
+        if g.get("gem_type") != "support":
+            continue
+        name = bi.get("display_name") or ""
+        sup_text = g.get("support_text") or ""
+        if not name or "Unique" in gid or is_dev_placeholder(name) or is_dev_placeholder(sup_text):
+            continue
+        gs = g.get("grants_skills") or []
+        if not gs or gs[0] not in skills_raw:
+            continue
+        btags = (bases_raw.get(gid) or {}).get("tags") or []
+        is_craftable = (g.get("crafting_level") or 0) > 0
+        is_lineage = bool(g.get("is_lineage"))
+        is_runeforged = "runeforged" in btags
+        if not (is_craftable or is_lineage or is_runeforged):
+            continue
+        sk_check = skills_raw[gs[0]]
+        st_check = extract_stat_texts(sk_check)
+        if not st_check and not clean_markup(sup_text):
+            continue
+        valid_support_ids.add(gid)
+        support_id_to_name[gid] = name
 
     seen_active = set()
+    seen_support_names = set()
     for gid, g in sg_raw.items():
         bi = g.get("base_item") or {}
         if bi.get("release_state") != "released":
             continue
         name = bi.get("display_name") or ""
-        if not name or "Unique" in gid:
+        if not name or "Unique" in gid or is_dev_placeholder(name):
             continue
         gt = g.get("gem_type")
         gs = g.get("grants_skills") or []
@@ -332,7 +364,7 @@ def build_gems(sg_raw: dict, skills_raw: dict):
             icon_webp = "Art/2DArt/SkillIcons/Support/4k/InhibitorSupport.webp"
 
         if gt in ("active", "spirit"):
-            if g.get("crafting_level", 0) <= 0:
+            if (g.get("crafting_level") or 0) <= 0:
                 continue
             key = (name, gt)
             if key in seen_active:
@@ -365,18 +397,29 @@ def build_gems(sg_raw: dict, skills_raw: dict):
             })
 
         elif gt == "support":
+            if gid not in valid_support_ids:
+                continue
+            if name in seen_support_names:
+                continue
             sgm = sk.get("support_gem") or {}
             stat_texts = extract_stat_texts(sk)
             if not stat_texts:
-                continue
+                fallback_txt = clean_markup(g.get("support_text") or "")
+                if fallback_txt:
+                    stat_texts = [fallback_txt]
+                else:
+                    continue
+            seen_support_names.add(name)
+            btags = (bases_raw.get(gid) or {}).get("tags") or []
             cost_mult = (sk.get("static") or {}).get("cost_multiplier", 100)
             support_gems.append({
                 "id": gid,
                 "skillId": gs[0],
                 "name": name,
                 "color": g.get("color", "w"),
-                "tier": g.get("crafting_level", 1),
+                "tier": g.get("crafting_level") or 0,
                 "lineage": bool(g.get("is_lineage")),
+                "runeforged": "runeforged" in btags,
                 "cost": cost_mult,
                 "allowed": list(sgm.get("allowed_types") or []),
                 "excluded": list(sgm.get("excluded_types") or []),
@@ -385,8 +428,8 @@ def build_gems(sg_raw: dict, skills_raw: dict):
             })
 
     active_skills.sort(key=lambda x: (x["gemType"], x["name"]))
-    support_gems.sort(key=lambda x: (x["lineage"], x["name"]))
-    print(f"Gems: {len(active_skills)} active/spirit, {len(support_gems)} supports")
+    support_gems.sort(key=lambda x: (x["lineage"], x["runeforged"], x["name"]))
+    print(f"Gems: {len(active_skills)} active/spirit, {len(support_gems)} obtainable 1.0 supports")
     return active_skills, support_gems
 
 
@@ -543,14 +586,14 @@ def main():
         mods_raw = json.load(f)
 
     classes, tree = build_tree_and_classes(tree_raw)
-    active_skills, support_gems = build_gems(sg_raw, skills_raw)
+    active_skills, support_gems = build_gems(sg_raw, skills_raw, bases_raw)
     base_items = build_base_items(bases_raw, mods_raw)
 
     dataset = {
         "meta": {
             "game": "Path of Exile 2",
             "version": "1.0.0 (Conquerors of Wraeclast)",
-            "schemaVersion": 3,
+            "schemaVersion": 4,
             "sources": [
                 "grindinggear/poe2-skilltree-export",
                 "repoe-fork/poe2",
