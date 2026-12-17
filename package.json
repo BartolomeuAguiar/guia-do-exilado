@@ -46,6 +46,7 @@
     "test:gems": "node --no-warnings scripts/test-gems.mjs",
     "test:follow": "node --no-warnings scripts/test-follow.mjs",
     "test:follow-import": "node --no-warnings scripts/test-follow-import.mjs",
+    "test:follow-audit": "node --no-warnings scripts/test-follow-audit.mjs",
     "test:worker": "node --no-warnings scripts/test-pob-worker.mjs",
     "test:obs": "node --no-warnings scripts/test-obs-server.mjs",
     "test:runes": "node --no-warnings scripts/test-runes.mjs",

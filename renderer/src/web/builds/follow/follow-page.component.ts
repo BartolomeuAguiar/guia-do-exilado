@@ -3,6 +3,9 @@ import { DataService } from '../../background/data.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
 import { BuildsService } from '../builds.service';
+import { FollowAuditComponent } from './follow-audit.component';
+import { FollowAuditData } from './follow-audit.service';
+import { auditFollowStage } from './follow-audit';
 import { FollowDollComponent } from './follow-doll.component';
 import { FollowGemsComponent } from './follow-gems.component';
 import { FollowHowtoComponent } from './follow-howto.component';
@@ -18,7 +21,7 @@ const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/cha
 
 @Component({
   selector: 'app-follow-page',
-  imports: [TPipe, IconComponent, FollowStagesComponent, FollowGemsComponent, FollowDollComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, FollowHowtoComponent],
+  imports: [TPipe, IconComponent, FollowStagesComponent, FollowAuditComponent, FollowGemsComponent, FollowDollComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, FollowHowtoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-page.component.html',
   styleUrl: './follow-page.component.scss',
@@ -26,6 +29,7 @@ const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/cha
 export class FollowPageComponent {
   protected readonly follow = inject(FollowService);
   protected readonly store = inject(FollowImportStore);
+  private readonly auditData = inject(FollowAuditData);
   private readonly library = inject(BuildsService);
   private readonly data = inject(DataService);
   private readonly i18n = inject(I18n);
@@ -40,11 +44,16 @@ export class FollowPageComponent {
   protected readonly stage = computed(() => this.build()?.stages[this.selected()] ?? null);
   protected readonly prev = computed(() => previousStage(this.build()?.stages ?? [], this.selected()));
   protected readonly stageTitle = computed(() => this.stage()?.title.trim() || this.i18n.t('follow.stage.n', { n: this.selected() + 1 }));
+  protected readonly audit = computed(() => auditFollowStage(this.stage(), this.build(), this.auditData.dataset()));
   protected readonly hasGems = computed(() => !!this.stage()?.groups.some((g) => g.gems.length));
   protected readonly isEmptyStage = computed(() => {
     const s = this.stage();
     return !!s && !this.hasGems() && !s.items.length && !s.tree?.nodes.length && !s.notes.trim();
   });
+
+  constructor() {
+    this.auditData.load();
+  }
 
   protected readonly art = computed(() => {
     const b = this.build();

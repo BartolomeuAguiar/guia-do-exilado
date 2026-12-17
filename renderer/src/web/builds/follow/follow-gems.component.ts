@@ -4,6 +4,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { FollowGemData } from './card/follow-gem-data';
 import type { GemColor } from './card/follow-card-view';
+import { normExact, type GemAuditBadge, type StageAuditReport } from './follow-audit';
 import { diffStages } from './follow-stage';
 
 interface GemView {
@@ -13,6 +14,8 @@ interface GemView {
   color: GemColor;
   icon: string;
   isNew: boolean;
+  badge: GemAuditBadge | null;
+  tip: string;
 }
 
 interface GroupView {
@@ -51,9 +54,12 @@ interface GroupView {
         @if (g.rest.length) {
           <div class="rest">
             @for (r of g.rest; track r.key) {
-              <div [class]="'gem c-' + r.color">
+              <div [class]="'gem c-' + r.color + (r.badge ? ' has-audit as-' + r.badge.severity : '')" [attr.title]="r.tip || null">
                 <ng-container *ngTemplateOutlet="pic; context: { $implicit: r, big: false }" />
                 <span class="nm">{{ r.name }}</span>
+                @if (r.badge; as b) {
+                  <span [class]="'aud-tag as-' + b.severity">{{ isEn() ? b.shortEn : b.shortPt }}</span>
+                }
                 @if (r.isNew) {
                   <span class="new">{{ 'follow.gems.new' | t }}</span>
                 }
@@ -91,27 +97,40 @@ export class FollowGemsComponent {
   readonly stage = input.required<FollowStage>();
   readonly prev = input<FollowStage | null>(null);
   readonly title = input('');
+  readonly audit = input<StageAuditReport | null>(null);
 
+  protected readonly isEn = computed(() => this.i18n.lang() === 'en');
   private readonly diff = computed(() => diffStages(this.prev(), this.stage()));
   protected readonly removed = computed(() => this.diff().removedGems);
 
   protected readonly groups = computed<GroupView[]>(() => {
     const added = new Set(this.diff().addedGems);
-    const view = (g: FollowGem, i: number): GemView => ({
-      key: `${i}:${g.name}`,
-      name: g.name,
-      level: g.level,
-      color: this.gems.color(g.name),
-      icon: this.gems.icon(g.name),
-      isNew: added.has(g.name),
-    });
+    const badges = this.audit()?.gemBadges ?? {};
+    const en = this.isEn();
+    const view = (g: FollowGem, i: number, origGroupIndex: number, isSupportSlot: boolean): GemView => {
+      const badge = isSupportSlot ? (badges[`${origGroupIndex}:${normExact(g.name)}`] ?? null) : null;
+      const tip = badge
+        ? `${en ? badge.titleEn : badge.titlePt} — ${en ? badge.detailEn : badge.detailPt} ${en ? badge.fixEn : badge.fixPt}`
+        : '';
+      return {
+        key: `${i}:${g.name}`,
+        name: g.name,
+        level: g.level,
+        color: this.gems.color(g.name),
+        icon: this.gems.icon(g.name),
+        isNew: added.has(g.name),
+        badge,
+        tip,
+      };
+    };
     return this.stage()
-      .groups.filter((g) => g.gems.length || g.label)
-      .map((g, gi) => {
+      .groups.map((g, origIndex) => ({ g, origIndex }))
+      .filter(({ g }) => g.gems.length || g.label)
+      .map(({ g, origIndex }) => {
         const lead = g.gems.findIndex((x) => !x.support);
-        const gems = g.gems.map(view);
+        const gems = g.gems.map((gm, i) => view(gm, i, origIndex, i !== lead));
         return {
-          key: `${gi}:${g.label}`,
+          key: `${origIndex}:${g.label}`,
           label: g.label,
           enabled: g.enabled,
           head: lead >= 0 ? gems[lead] : null,

@@ -73,11 +73,12 @@
         @if (isEmptyStage()) {
           <p class="muted empty-stage">{{ 'follow.stage.empty' | t }}</p>
         } @else {
+          <app-follow-audit [report]="audit()" [title]="stageTitle()" />
           <div class="cols">
             @if (hasGems() || s.notes.trim()) {
               <div class="col">
                 @if (hasGems()) {
-                  <app-follow-gems [stage]="s" [prev]="prev()" [title]="stageTitle()" />
+                  <app-follow-gems [stage]="s" [prev]="prev()" [title]="stageTitle()" [audit]="audit()" />
                 }
                 @if (s.notes.trim()) {
                   <app-follow-notes [text]="s.notes" [heading]="'follow.notes.stage' | t" />
