@@ -1,4 +1,4 @@
-import type { FollowBuild, FollowGem, FollowGroup, FollowItem, FollowStage } from '../../../../../ipc/models';
+import type { FollowBuild, FollowGem, FollowGroup, FollowItem, FollowStage, FollowTree } from '../../../../../ipc/models';
 
 export type AuditSeverity = 'critical' | 'high' | 'warn' | 'info';
 export type AuditCategory = 'patch10' | 'support' | 'gear' | 'tree';
@@ -9,6 +9,7 @@ export interface AuditSkillEntry {
   gemType: string;
   tier: number;
   tags: string[];
+  tagSets?: string[][];
   weapons: string[];
   rec: string[];
 }
@@ -28,11 +29,20 @@ export interface AuditKeystoneEntry {
   stats: string[];
 }
 
+export interface AuditTreeData {
+  classStarts: Record<string, number>;
+  statPool: string[];
+  /** [nodeId, kind (0=small, 1=notable, 2=keystone, 3=jewel, 4=start, 5=attr), name, statIdxs] */
+  nodes: Array<[number, number, string, number[]]>;
+  edges: Array<[number, number]>;
+}
+
 export interface AuditDataset {
   schemaVersion: number;
   skills: Record<string, AuditSkillEntry>;
   supports: Record<string, AuditSupportEntry>;
   keystones: Record<string, AuditKeystoneEntry>;
+  tree?: AuditTreeData;
 }
 
 export interface GemAuditBadge {
@@ -66,6 +76,46 @@ export interface AuditFinding {
   fixEn: string;
 }
 
+export interface SanitizedGemItem {
+  name: string;
+  support: boolean;
+  level: number | null;
+  status: 'kept' | 'replaced' | 'added';
+  replacedFrom?: string;
+  notePt?: string;
+  noteEn?: string;
+}
+
+export interface SanitizedSkillGroup {
+  groupIndex: number;
+  label: string;
+  activeNames: string[];
+  gems: SanitizedGemItem[];
+  removedNames: string[];
+  changedCount: number;
+}
+
+export interface TreeRouteStep {
+  nodeId: number;
+  name: string;
+  role: 'offense' | 'defense' | 'crit' | 'refund';
+  pointCost: number;
+  cumulativeCost: number;
+  stats: string[];
+  pathIds: number[];
+  pathNames: string[];
+}
+
+export interface TreeRouteSuggestion {
+  mode: 'upgrade' | 'starter';
+  refundNodes: TreeRouteStep[];
+  steps: TreeRouteStep[];
+  totalAddedPoints: number;
+  totalRefundPoints: number;
+  addedNodeIds: number[];
+  sanitizedTree: FollowTree | null;
+}
+
 export interface StageAuditReport {
   score: number;
   grade: 'S' | 'A' | 'B' | 'C' | 'D';
@@ -73,6 +123,9 @@ export interface StageAuditReport {
   findings: AuditFinding[];
   /** Keyed by `${groupIndex}:${normExact(gemName)}` so FollowGemsComponent highlights exact problematic chips inline. */
   gemBadges: Record<string, GemAuditBadge>;
+  sanitizedGroups: SanitizedSkillGroup[];
+  sanitizedStage: FollowStage | null;
+  treeRoute: TreeRouteSuggestion;
 }
 
 const SEV_RANK: Record<AuditSeverity, number> = { critical: 4, high: 3, warn: 2, info: 1 };
@@ -250,18 +303,29 @@ export function evalTagExpr(expr: string[], skillTags: Set<string>): boolean {
   return stack.some(Boolean);
 }
 
-/** True when GGG's RePoE 1.0 allowed/excluded tag rules allow `sup` to support `skill`. */
+/**
+ * True when GGG's RePoE 1.0 allowed/excluded tag rules allow `sup` to support `skill`
+ * on AT LEAST ONE of the gem's granted sub-skills (grants_skills[0..N] + minion_types).
+ */
 export function isSupportCompatible(skill: AuditSkillEntry, sup: AuditSupportEntry): boolean {
-  const tags = new Set(skill.tags || []);
-  if (sup.excluded.length && evalTagExpr(sup.excluded, tags)) return false;
-  if (!sup.allowed.length) return true;
-  return evalTagExpr(sup.allowed, tags);
+  const sets = skill.tagSets && skill.tagSets.length ? skill.tagSets : [skill.tags || []];
+  for (const rawTags of sets) {
+    const tags = new Set(rawTags);
+    if (sup.excluded.length && evalTagExpr(sup.excluded, tags)) continue;
+    if (!sup.allowed.length || evalTagExpr(sup.allowed, tags)) return true;
+  }
+  return false;
+}
+
+/** For Meta/Trigger groups with 2+ active skills, a support is valid if it supports ANY active skill in the group. */
+export function isSupportCompatibleWithAny(skills: AuditSkillEntry[], sup: AuditSupportEntry): boolean {
+  if (!skills.length) return true;
+  return skills.some((sk) => isSupportCompatible(sk, sup));
 }
 
 function lookupSkill(name: string, dataset: AuditDataset | null): AuditSkillEntry | null {
   if (!dataset) return null;
-  const k = normExact(name);
-  return dataset.skills[k] ?? null;
+  return dataset.skills[normExact(name)] ?? null;
 }
 
 function lookupSupport(name: string, dataset: AuditDataset | null): AuditSupportEntry | null {
@@ -273,7 +337,9 @@ function lookupSupport(name: string, dataset: AuditDataset | null): AuditSupport
   return null;
 }
 
-function skillElement(skill: AuditSkillEntry | null, skillName: string): 'cold' | 'fire' | 'lightning' | 'chaos' | 'physical' {
+type ElemKind = 'cold' | 'fire' | 'lightning' | 'chaos' | 'physical';
+
+function skillElement(skill: AuditSkillEntry | null, skillName: string): ElemKind {
   const tags = new Set(skill?.tags ?? []);
   const nl = skillName.toLowerCase();
   if (tags.has('Cold') || /\b(ice|frost|cold|glacial|freeze|frozen|hail|comet)\b/.test(nl)) return 'cold';
@@ -283,10 +349,10 @@ function skillElement(skill: AuditSkillEntry | null, skillName: string): 'cold' 
   return 'physical';
 }
 
-function skillNeedsAilment(skill: AuditSkillEntry | null, skillName: string, elem: string): boolean {
+function skillNeedsAilment(skill: AuditSkillEntry | null, skillName: string, elem: ElemKind): boolean {
   const nl = skillName.toLowerCase();
   if (elem === 'physical' || elem === 'chaos') return false;
-  if (/\b(ice shot|freezing salvo|lightning arrow|spark|arc|explosive grenade|oil grenade|herald of ice|herald of ash|herald of thunder|incinerate|flameblast|frostbolt|glacial)\b/.test(nl)) {
+  if (/\b(ice shot|ice-tipped|freezing salvo|lightning arrow|spark|arc|explosive grenade|oil grenade|herald of ice|herald of ash|herald of thunder|incinerate|flameblast|frostbolt|glacial)\b/.test(nl)) {
     return true;
   }
   const tags = new Set(skill?.tags ?? []);
@@ -304,12 +370,433 @@ function inferCritBuild(stage: FollowStage, build: FollowBuild | null): boolean 
   return false;
 }
 
-function bestReplacement(skill: AuditSkillEntry | null, equippedFams: Set<string>, fallback: string): string {
-  if (skill?.rec?.length) {
-    const pick = skill.rec.find((r) => !equippedFams.has(stripRomanTier(r)));
-    if (pick) return pick;
+interface GroupContext {
+  skillName: string;
+  activeObjs: AuditSkillEntry[];
+  skTags: Set<string>;
+  elem: ElemKind;
+  isElemental: boolean;
+  isPhysical: boolean;
+  needsAilment: boolean;
+  isMain: boolean;
+  isUtility: boolean;
+  isFreezeConsumer: boolean;
+  isCrit: boolean;
+  hasChain: boolean;
+  hasBrutality: boolean;
+}
+
+function isCandidateTrap(sup: AuditSupportEntry, ctx: GroupContext): boolean {
+  const fam = stripRomanTier(sup.name);
+  const txt = (sup.stats || []).join(' ').toLowerCase();
+
+  if (ctx.isElemental && (fam === 'brutality' || fam === 'pure brutality' || txt.includes('deal no elemental damage') || txt.includes('less elemental damage'))) {
+    return true;
   }
-  return fallback;
+  if (ctx.needsAilment && (fam === 'elemental confluence' || fam === 'elemental focus' || txt.includes('cannot inflict elemental ailments'))) {
+    return true;
+  }
+  if (ctx.elem === 'cold' && !ctx.isFreezeConsumer && fam === 'biting frost') return true;
+  if (/\bice shot\b/i.test(ctx.skillName) && fam === 'multishot') return true;
+  if (/\bice shot\b/i.test(ctx.skillName) && fam === 'pierce' && ctx.hasChain) return true;
+  if (ctx.isCrit && fam === 'controlled destruction') return true;
+  if (ctx.isMain && fam === 'hourglass' && !ctx.skTags.has('Cooldown')) return true;
+  if (ctx.isPhysical && ctx.hasBrutality && (fam === 'elemental armament' || fam === 'elemental penetration' || fam === 'elemental focus' || fam.endsWith('attunement'))) {
+    return true;
+  }
+  if ((ctx.elem === 'cold' && fam === 'cold inhibitor') || (ctx.elem === 'fire' && fam === 'fire inhibitor') || (ctx.elem === 'lightning' && fam === 'lightning inhibitor')) {
+    return true;
+  }
+  if (ctx.isUtility && fam === 'concentrated area') return true;
+  // Avoid off-element attunements/exposures/masteries
+  if (ctx.elem === 'cold' && /\b(fire|lightning|chaos)\s+(attunement|exposure|mastery|inhibitor)\b/.test(fam)) return true;
+  if (ctx.elem === 'lightning' && /\b(fire|cold|chaos)\s+(attunement|exposure|mastery|inhibitor)\b/.test(fam)) return true;
+  if (ctx.elem === 'fire' && /\b(cold|lightning|chaos)\s+(attunement|exposure|mastery|inhibitor)\b/.test(fam)) return true;
+  if (ctx.isElemental && /\b(poison|bleed|open wound|deadly poison|void manipulation|chaos)\b/.test(fam)) return true;
+  return false;
+}
+
+function scoreFallbackSupport(sup: AuditSupportEntry, ctx: GroupContext): number {
+  let score = 0;
+  // Prefer craftable Uncut Support Gems (tiers 1..5) over drop-only Lineage/Runeforged
+  if (sup.tier > 0 && !sup.lineage && !sup.runeforged) score += 40 + sup.tier * 2;
+  else if (sup.lineage) score += 5;
+  else score += 10;
+
+  const txt = (sup.stats || []).join(' ').toLowerCase();
+  const fam = stripRomanTier(sup.name);
+
+  if (txt.includes('more ') && txt.includes('damage')) score += 32;
+  if (txt.includes('extra ') && txt.includes('damage')) score += 26;
+  if (txt.includes('penetrates')) score += 24;
+  if (txt.includes('exposure')) score += 22;
+  if (ctx.isCrit && (txt.includes('critical') || fam === 'supercritical' || fam === 'find weakness')) score += 22;
+  if (ctx.elem === 'cold' && (txt.includes('cold') || txt.includes('freeze') || fam === 'ice bite')) score += 20;
+  if (ctx.elem === 'lightning' && (txt.includes('lightning') || txt.includes('shock') || fam === 'living lightning')) score += 20;
+  if (ctx.elem === 'fire' && (txt.includes('fire') || txt.includes('ignite'))) score += 20;
+  if (ctx.elem === 'physical' && (txt.includes('physical') || fam === 'heft' || fam === 'brutality' || fam === 'aftershock')) score += 20;
+  if (ctx.skTags.has('Attack') && (txt.includes('attack speed') || fam === 'rapid attacks' || fam === 'longshot')) score += 16;
+  if (ctx.skTags.has('Spell') && (txt.includes('cast speed') || fam === 'rapid casting' || fam === 'considered casting')) score += 16;
+  if (ctx.skTags.has('Cooldown') && (fam === 'cooldown recovery' || fam === 'second wind')) score += 18;
+  if (ctx.skTags.has('Duration') && fam === 'prolonged duration') score += 14;
+  if (ctx.skTags.has('Area') && fam === 'magnified area') score += 12;
+  if (txt.includes('less damage')) score -= 18;
+  if (txt.includes('cannot ')) score -= 12;
+  return score;
+}
+
+/**
+ * Picks a SINGLE, 100% compatible, trap-free Patch 1.0 support gem that:
+ *  - is NOT already equipped on this skill (reservedFams)
+ *  - has NOT already been suggested for another socket on this skill (reservedFams)
+ *  - is NOT already used/suggested on another skill of this character (globalReservedExact, unless Gemling)
+ * Immediately marks the chosen gem as reserved so no duplicate suggestion can ever happen.
+ */
+function pickUniqueReplacement(
+  ctx: GroupContext,
+  dataset: AuditDataset | null,
+  reservedFams: Set<string>,
+  globalReservedExact: Set<string>,
+  isGemling: boolean,
+  preferredNames: string[] = [],
+): string | null {
+  if (!dataset) return null;
+
+  const canUse = (sup: AuditSupportEntry | null): sup is AuditSupportEntry => {
+    if (!sup) return false;
+    const exact = normExact(sup.name);
+    const fam = stripRomanTier(sup.name);
+    if (reservedFams.has(fam)) return false;
+    if (!isGemling && globalReservedExact.has(exact)) return false;
+    if (ctx.activeObjs.length && !isSupportCompatibleWithAny(ctx.activeObjs, sup)) return false;
+    if (isCandidateTrap(sup, ctx)) return false;
+    return true;
+  };
+
+  const reserve = (sup: AuditSupportEntry): string => {
+    reservedFams.add(stripRomanTier(sup.name));
+    if (!isGemling) globalReservedExact.add(normExact(sup.name));
+    return sup.name;
+  };
+
+  // 1. Explicit preferred candidates (e.g., direct 1.0 replacement for a retired gem)
+  for (const pref of preferredNames) {
+    const sup = lookupSupport(pref, dataset);
+    if (canUse(sup)) return reserve(sup);
+  }
+
+  // 2. Official compatible recommended supports from any active skill in the group
+  for (const sk of ctx.activeObjs) {
+    for (const rname of sk.rec || []) {
+      const sup = lookupSupport(rname, dataset);
+      if (canUse(sup)) return reserve(sup);
+    }
+  }
+
+  // 3. Ranked fallback search across all 583 obtainable Patch 1.0 supports
+  let best: AuditSupportEntry | null = null;
+  let bestScore = -Infinity;
+  for (const sup of Object.values(dataset.supports)) {
+    if (!canUse(sup)) continue;
+    const sc = scoreFallbackSupport(sup, ctx);
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = sup;
+    }
+  }
+  return best ? reserve(best) : null;
+}
+
+// =========================================================================
+// PASSIVE TREE BFS ROUTE PLANNER (cached graph index per dataset)
+// =========================================================================
+interface TreeGraphCache {
+  idToIdx: Map<number, number>;
+  adj: number[][];
+  nodeStatsLower: string[];
+}
+
+const treeCache = new WeakMap<AuditTreeData, TreeGraphCache>();
+
+function getTreeGraph(tree: AuditTreeData): TreeGraphCache {
+  const existing = treeCache.get(tree);
+  if (existing) return existing;
+
+  const idToIdx = new Map<number, number>();
+  const nLen = tree.nodes.length;
+  const adj: number[][] = Array.from({ length: nLen }, () => []);
+  const nodeStatsLower: string[] = new Array(nLen);
+
+  for (let i = 0; i < nLen; i++) {
+    const [id, , , sIdxs] = tree.nodes[i];
+    idToIdx.set(id, i);
+    nodeStatsLower[i] = sIdxs.map((si) => tree.statPool[si] || '').join(' | ').toLowerCase();
+  }
+  for (const [a, b] of tree.edges) {
+    if (a >= 0 && a < nLen && b >= 0 && b < nLen) {
+      adj[a].push(b);
+      adj[b].push(a);
+    }
+  }
+  const built = { idToIdx, adj, nodeStatsLower };
+  treeCache.set(tree, built);
+  return built;
+}
+
+interface BuildArchetype {
+  elem: ElemKind;
+  isAttack: boolean;
+  isSpell: boolean;
+  isBow: boolean;
+  isProjectile: boolean;
+  isMelee: boolean;
+  isMinion: boolean;
+  isArea: boolean;
+  isCrit: boolean;
+  defPref: 'ev_es' | 'es' | 'ar' | 'ev';
+}
+
+function scoreNotableForArchetype(
+  statsL: string,
+  arch: BuildArchetype,
+): { score: number; role: 'offense' | 'defense' | 'crit' } {
+  let off = 0;
+  let def = 0;
+  let crit = 0;
+
+  // Offense matching
+  if (arch.elem === 'cold' && (statsL.includes('cold damage') || statsL.includes('cold resistance') && statsL.includes('penetrates') || statsL.includes('freeze'))) off += 30;
+  if (arch.elem === 'lightning' && (statsL.includes('lightning damage') || statsL.includes('lightning resistance') && statsL.includes('penetrates') || statsL.includes('shock'))) off += 30;
+  if (arch.elem === 'fire' && (statsL.includes('fire damage') || statsL.includes('fire resistance') && statsL.includes('penetrates') || statsL.includes('ignite'))) off += 30;
+  if (arch.elem === 'chaos' && (statsL.includes('chaos damage') || statsL.includes('poison'))) off += 30;
+  if (arch.elem === 'physical' && statsL.includes('physical damage')) off += 28;
+  if ((arch.elem === 'cold' || arch.elem === 'fire' || arch.elem === 'lightning') && (statsL.includes('elemental damage') || statsL.includes('elemental resistances') && statsL.includes('penetrates'))) {
+    off += 24;
+  }
+
+  if (arch.isBow && (statsL.includes('bow') || statsL.includes('quiver'))) off += 32;
+  if (arch.isProjectile && (statsL.includes('projectile damage') || statsL.includes('projectile speed') || statsL.includes('additional arrow') || statsL.includes('additional projectile'))) {
+    off += 24;
+  }
+  if (arch.isAttack && (statsL.includes('attack damage') || statsL.includes('attack speed') || statsL.includes('accuracy'))) off += 20;
+  if (arch.isSpell && (statsL.includes('spell damage') || statsL.includes('cast speed'))) off += 26;
+  if (arch.isMelee && (statsL.includes('melee') || statsL.includes('two handed') || statsL.includes('slam') || statsL.includes('mace'))) off += 26;
+  if (arch.isMinion && statsL.includes('minion')) off += 36;
+  if (arch.isArea && statsL.includes('area damage')) off += 14;
+
+  // Crit
+  if (arch.isCrit && (statsL.includes('critical hit chance') || statsL.includes('critical damage bonus'))) {
+    crit += 30;
+  }
+
+  // Defense
+  if (statsL.includes('maximum life') && !statsL.includes('minion')) def += 22;
+  if (statsL.includes('movement speed')) def += 24;
+  if (statsL.includes('all elemental resistances') || statsL.includes('chaos resistance')) def += 18;
+  if (statsL.includes('ailment threshold') || statsL.includes('deflection')) def += 16;
+  if ((arch.defPref === 'ev_es' || arch.defPref === 'ev') && statsL.includes('evasion')) def += 22;
+  if ((arch.defPref === 'ev_es' || arch.defPref === 'es') && statsL.includes('energy shield')) def += 22;
+  if (arch.defPref === 'ar' && statsL.includes('armour') && !statsL.includes('break')) def += 22;
+
+  // Penalties for mismatched archetype stats
+  if (arch.isAttack && statsL.includes('spell damage') && !statsL.includes('attack')) off -= 35;
+  if (arch.isSpell && (statsL.includes('attack damage') || statsL.includes('bow') || statsL.includes('melee'))) off -= 35;
+  if (!arch.isMinion && statsL.includes('minion')) off -= 40;
+  if (arch.elem === 'cold' && (statsL.includes('fire damage') || statsL.includes('lightning damage') || statsL.includes('chaos damage')) && !statsL.includes('elemental')) {
+    off -= 18;
+  }
+  if (arch.elem === 'physical' && (statsL.includes('elemental damage') || statsL.includes('fire damage') || statsL.includes('cold damage') || statsL.includes('lightning damage'))) {
+    off -= 22;
+  }
+
+  const total = Math.max(0, off + crit + def);
+  const role: 'offense' | 'defense' | 'crit' =
+    def >= off + crit ? 'defense' : crit >= off && crit > 0 ? 'crit' : 'offense';
+  return { score: total, role };
+}
+
+function buildTreeRouteSuggestion(
+  stage: FollowStage,
+  build: FollowBuild | null,
+  dataset: AuditDataset | null,
+  arch: BuildArchetype,
+  refundIds: Set<number>,
+): TreeRouteSuggestion {
+  const empty: TreeRouteSuggestion = {
+    mode: 'upgrade',
+    refundNodes: [],
+    steps: [],
+    totalAddedPoints: 0,
+    totalRefundPoints: 0,
+    addedNodeIds: [],
+    sanitizedTree: stage.tree ? { ...stage.tree, nodes: stage.tree.nodes.filter((n) => !refundIds.has(n)) } : null,
+  };
+
+  const treeData = dataset?.tree;
+  if (!treeData || !treeData.nodes.length) return empty;
+  const graph = getTreeGraph(treeData);
+
+  // Build refund step descriptors
+  const refundNodes: TreeRouteStep[] = [];
+  for (const rid of refundIds) {
+    const idx = graph.idToIdx.get(rid);
+    const ks = dataset.keystones[String(rid)];
+    const name = ks?.name || (idx !== undefined ? treeData.nodes[idx][2] : `Node ${rid}`);
+    const stats = ks?.stats || (idx !== undefined ? treeData.nodes[idx][3].map((si) => treeData.statPool[si]).filter(Boolean) : []);
+    refundNodes.push({
+      nodeId: rid,
+      name,
+      role: 'refund',
+      pointCost: 1,
+      cumulativeCost: refundNodes.length + 1,
+      stats,
+      pathIds: [rid],
+      pathNames: [name],
+    });
+  }
+
+  // Initial frontier: allocated main-tree nodes (excluding refunded traps), or class start node
+  const baseAllocatedIds = (stage.tree?.nodes || []).filter((id) => !refundIds.has(id));
+  const currentSet = new Set<number>();
+  for (const id of baseAllocatedIds) {
+    const idx = graph.idToIdx.get(id);
+    if (idx !== undefined) currentSet.add(idx);
+  }
+
+  let mode: 'upgrade' | 'starter' = 'upgrade';
+  if (currentSet.size === 0) {
+    mode = 'starter';
+    const clsKey = (build?.className || '').toLowerCase().trim();
+    const startId = treeData.classStarts[clsKey] ?? treeData.classStarts['ranger'] ?? 50459;
+    const startIdx = graph.idToIdx.get(startId);
+    if (startIdx !== undefined) currentSet.add(startIdx);
+  }
+  if (currentSet.size === 0) return empty;
+
+  const MAX_STEPS = 6;
+  const MAX_DEPTH = mode === 'starter' ? 9 : 7;
+  const MAX_TOTAL_POINTS = mode === 'starter' ? 28 : 22;
+
+  const steps: TreeRouteStep[] = [];
+  const addedNodeIds: number[] = [];
+  const addedSet = new Set<number>();
+  let totalAdded = 0;
+  let defCount = 0;
+
+  for (let round = 0; round < MAX_STEPS; round++) {
+    const remainingBudget = MAX_TOTAL_POINTS - totalAdded;
+    if (remainingBudget < 2) break;
+
+    // Multi-source BFS from currentSet
+    const nLen = treeData.nodes.length;
+    const dist = new Int16Array(nLen).fill(-1);
+    const parent = new Int32Array(nLen).fill(-1);
+    const queue: number[] = [];
+    for (const idx of currentSet) {
+      dist[idx] = 0;
+      queue.push(idx);
+    }
+
+    let bestIdx = -1;
+    let bestEfficiency = 0;
+    let bestRole: 'offense' | 'defense' | 'crit' = 'offense';
+
+    for (let head = 0; head < queue.length; head++) {
+      const u = queue[head];
+      const d = dist[u];
+      if (d >= Math.min(MAX_DEPTH, remainingBudget)) continue;
+
+      for (const v of graph.adj[u]) {
+        if (dist[v] !== -1) continue;
+        dist[v] = d + 1;
+        parent[v] = u;
+        queue.push(v);
+
+        const [, kind] = treeData.nodes[v];
+        // Target only Notables (kind === 1)
+        if (kind !== 1) continue;
+        const evalRes = scoreNotableForArchetype(graph.nodeStatsLower[v], arch);
+        if (evalRes.score < 22) continue;
+
+        // Slight balance bonus for picking at least 2 defensive Notables
+        const balBoost = evalRes.role === 'defense' && defCount < 2 ? 1.2 : 1.0;
+        const efficiency = (evalRes.score * balBoost) / (dist[v] + 0.65);
+        if (efficiency > bestEfficiency) {
+          bestEfficiency = efficiency;
+          bestIdx = v;
+          bestRole = evalRes.role;
+        }
+      }
+    }
+
+    if (bestIdx < 0) break;
+
+    // Reconstruct shortest path from allocated frontier to bestIdx
+    const pathIdxs: number[] = [];
+    let cur = bestIdx;
+    while (cur !== -1 && dist[cur] > 0) {
+      pathIdxs.push(cur);
+      cur = parent[cur];
+    }
+    pathIdxs.reverse();
+    const anchorIdx = cur;
+
+    for (const pi of pathIdxs) {
+      currentSet.add(pi);
+      const nid = treeData.nodes[pi][0];
+      if (!addedSet.has(nid)) {
+        addedSet.add(nid);
+        addedNodeIds.push(nid);
+      }
+    }
+    totalAdded += pathIdxs.length;
+    if (bestRole === 'defense') defCount++;
+
+    const [targetId, , targetName, targetStatIdxs] = treeData.nodes[bestIdx];
+    const pathNames = [
+      ...(anchorIdx >= 0 && treeData.nodes[anchorIdx][2] ? [treeData.nodes[anchorIdx][2]] : []),
+      ...pathIdxs.map((pi) => treeData.nodes[pi][2] || `Passiva`),
+    ];
+    steps.push({
+      nodeId: targetId,
+      name: targetName || `Notable #${targetId}`,
+      role: bestRole,
+      pointCost: pathIdxs.length,
+      cumulativeCost: totalAdded,
+      stats: targetStatIdxs.map((si) => treeData.statPool[si]).filter(Boolean),
+      pathIds: pathIdxs.map((pi) => treeData.nodes[pi][0]),
+      pathNames,
+    });
+  }
+
+  const sanitizedNodeSet = new Set<number>(baseAllocatedIds);
+  if (mode === 'starter') {
+    for (const idx of currentSet) sanitizedNodeSet.add(treeData.nodes[idx][0]);
+  }
+  for (const nid of addedNodeIds) sanitizedNodeSet.add(nid);
+
+  const sanitizedTree: FollowTree | null =
+    stage.tree
+      ? {
+          ...stage.tree,
+          nodes: [...sanitizedNodeSet],
+        }
+      : sanitizedNodeSet.size > 0
+        ? {
+            version: '1_0',
+            nodes: [...sanitizedNodeSet],
+          }
+        : null;
+
+  return {
+    mode,
+    refundNodes,
+    steps,
+    totalAddedPoints: totalAdded,
+    totalRefundPoints: refundNodes.length,
+    addedNodeIds,
+    sanitizedTree,
+  };
 }
 
 function setBadge(map: Record<string, GemAuditBadge>, key: string, badge: GemAuditBadge): void {
@@ -320,12 +807,9 @@ function setBadge(map: Record<string, GemAuditBadge>, key: string, badge: GemAud
 }
 
 /**
- * Audits a Followed Build stage against official Patch 1.0 RePoE rules:
- *  1. Removed / retired & renamed Patch 1.0 support gems
- *  2. Zero-benefit / tag-incompatible supports (RePoE allowed/excluded RPN expressions)
- *  3. Duplicate support families (same skill) & duplicate supports across skills (non-Gemling)
- *  4. Damage-breaking anti-synergies (Brutality, Elemental Confluence/Focus, Biting Frost, Multishot on Ice Shot, Controlled Destruction on Crit, Hourglass on spam skill, Pierce+Chain, Concentrated Area on utility, Elemental supports on pure Physical)
- *  5. Equipped gear & passive tree trap checks (Fanatic/Chieftain Bow, Boots without MS, Spell mods on Attack, Phys Leech on Cold, trap Keystones, under-socketed Endgame main skill)
+ * Audits a Followed Build stage against official Patch 1.0 RePoE rules, produces a
+ * sanitized copy of the stage with unique 1.0 support replacements (obeying 1-copy-per-skill
+ * and 1-copy-per-character rules), and computes a shortest-path BFS passive tree route suggestion.
  */
 export function auditFollowStage(
   stage: FollowStage | null,
@@ -334,9 +818,27 @@ export function auditFollowStage(
 ): StageAuditReport {
   const findings: AuditFinding[] = [];
   const gemBadges: Record<string, GemAuditBadge> = {};
+  const emptyRoute: TreeRouteSuggestion = {
+    mode: 'upgrade',
+    refundNodes: [],
+    steps: [],
+    totalAddedPoints: 0,
+    totalRefundPoints: 0,
+    addedNodeIds: [],
+    sanitizedTree: null,
+  };
 
   if (!stage) {
-    return { score: 100, grade: 'S', counts: { critical: 0, high: 0, warn: 0, info: 0 }, findings, gemBadges };
+    return {
+      score: 100,
+      grade: 'S',
+      counts: { critical: 0, high: 0, warn: 0, info: 0 },
+      findings,
+      gemBadges,
+      sanitizedGroups: [],
+      sanitizedStage: null,
+      treeRoute: emptyRoute,
+    };
   }
 
   let seq = 0;
@@ -350,64 +852,136 @@ export function auditFollowStage(
   const ascL = `${build?.ascendancy ?? ''}`.toLowerCase();
   const isGemling = ascL.includes('gemling');
 
-  // Identify main active group (first enabled group with a non-support active skill, preferring most supports)
-  const enabledGroups: Array<{ group: FollowGroup; index: number; lead: FollowGem | null; supports: FollowGem[] }> = [];
+  // Split every enabled group into active skills vs support gems (supports Meta/Trigger groups with 2+ active skills!)
+  const enabledGroups: Array<{
+    group: FollowGroup;
+    index: number;
+    actives: FollowGem[];
+    supports: FollowGem[];
+  }> = [];
   stage.groups.forEach((group, index) => {
     if (!group.enabled || !group.gems.length) return;
-    const leadIdx = group.gems.findIndex((g) => !g.support);
-    const lead = leadIdx >= 0 ? group.gems[leadIdx] : null;
-    const supports = group.gems.filter((_, i) => i !== leadIdx);
-    enabledGroups.push({ group, index, lead, supports });
+    const actives = group.gems.filter((g) => !g.support);
+    const supports = group.gems.filter((g) => g.support);
+    enabledGroups.push({ group, index, actives, supports });
   });
 
   const mainEntry =
     [...enabledGroups]
-      .filter((e) => e.lead)
+      .filter((e) => e.actives.length > 0)
       .sort((a, b) => b.supports.length - a.supports.length)[0] ?? enabledGroups[0] ?? null;
 
-  const mainSkillName = mainEntry?.lead?.name ?? '';
+  const mainSkillName = mainEntry?.actives[0]?.name ?? '';
   const mainSkillObj = mainSkillName ? lookupSkill(mainSkillName, dataset) : null;
   const mainElem = skillElement(mainSkillObj, mainSkillName);
   const mainTags = new Set(mainSkillObj?.tags ?? []);
-  const mainIsSpell = mainTags.has('Spell') || (!mainTags.has('Attack') && /\b(spark|arc|fireball|comet|frostbolt|essence drain|contagion|bonestorm|ember|flameblast)\b/i.test(mainSkillName));
-  const mainIsAttack = !mainIsSpell && (mainTags.has('Attack') || /\b(shot|arrow|grenade|slam|sunder|strike|bolt|spear|snipe|barrage|cleave|cyclone|whirlwind)\b/i.test(mainSkillName));
+  const mainIsSpell =
+    mainTags.has('Spell') && !mainTags.has('Attack')
+      ? true
+      : !mainTags.has('Attack') && /\b(spark|arc|fireball|comet|frostbolt|essence drain|contagion|bonestorm|ember|flameblast)\b/i.test(mainSkillName);
+  const mainIsAttack =
+    !mainIsSpell &&
+    (mainTags.has('Attack') || /\b(shot|arrow|grenade|slam|sunder|strike|bolt|spear|snipe|barrage|cleave|cyclone|whirlwind)\b/i.test(mainSkillName));
 
-  // Track support usage across groups (PoE2 single-copy rule, except Gemling Legionnaire)
+  // Pre-seed globalReservedExact with ALL currently equipped supports across enabled groups
+  // so no suggested replacement creates a cross-skill duplicate on non-Gemling builds!
+  const globalReservedExact = new Set<string>();
   const globalSupportUsage = new Map<string, Array<{ groupIndex: number; skillName: string; rawName: string }>>();
+  for (const entry of enabledGroups) {
+    for (const sup of entry.supports) {
+      const exact = normExact(sup.name);
+      globalReservedExact.add(exact);
+    }
+  }
+
+  const sanitizedGroups: SanitizedSkillGroup[] = [];
+  const sanitizedGroupsByIndex = new Map<number, FollowGroup>();
 
   // =========================================================================
-  // 1. AUDIT EVERY ENABLED SKILL GROUP & ITS SUPPORT GEMS
+  // 1. AUDIT EVERY ENABLED SKILL GROUP & BUILD ITS SANITIZED COPY
   // =========================================================================
   for (const entry of enabledGroups) {
-    const skillName = entry.lead?.name || entry.group.label || 'Skill';
-    const skillObj = entry.lead ? lookupSkill(entry.lead.name, dataset) : null;
-    const skTags = new Set(skillObj?.tags ?? []);
-    const elem = skillElement(skillObj, skillName);
+    const activeNames = entry.actives.map((a) => a.name);
+    const skillName = activeNames.join(' + ') || entry.group.label || 'Skill';
+    const activeObjs = entry.actives.map((a) => lookupSkill(a.name, dataset)).filter((x): x is AuditSkillEntry => x !== null);
+    const primaryObj = activeObjs[0] ?? null;
+    const skTags = new Set(activeObjs.flatMap((a) => a.tags || []));
+    const elem = skillElement(primaryObj, activeNames[0] || skillName);
     const isElemental = elem === 'cold' || elem === 'fire' || elem === 'lightning';
     const isPhysical = elem === 'physical';
-    const needsAilment = skillNeedsAilment(skillObj, skillName, elem);
+    const needsAilment = skillNeedsAilment(primaryObj, activeNames[0] || skillName, elem);
     const isMain = entry === mainEntry;
     const isUtility = /\b(oil grenade|flash grenade|frost bomb|mark|curse|weakness|conductivity|flammability|hypothermia|blink|escape shot)\b/i.test(skillName);
     const isFreezeConsumer = skTags.has('SkillConsumesFreeze') || /\bsnipe\b/i.test(skillName);
 
-    const equippedFams = new Set(entry.supports.map((s) => stripRomanTier(s.name)));
-    const seenFams = new Set<string>();
     const hasChain = entry.supports.some((s) => stripRomanTier(s.name) === 'chain');
     const hasBrutality = entry.supports.some((s) => {
       const f = stripRomanTier(s.name);
       return f === 'brutality' || f === 'pure brutality';
     });
 
+    const ctx: GroupContext = {
+      skillName,
+      activeObjs,
+      skTags,
+      elem,
+      isElemental,
+      isPhysical,
+      needsAilment,
+      isMain,
+      isUtility,
+      isFreezeConsumer,
+      isCrit,
+      hasChain,
+      hasBrutality,
+    };
+
+    // Reserve all currently equipped families on this skill AND add every suggested replacement's family!
+    const reservedFams = new Set<string>(entry.supports.map((s) => stripRomanTier(s.name)));
+    const seenFams = new Set<string>();
+
+    const sanGems: SanitizedGemItem[] = entry.actives.map((a) => ({
+      name: a.name,
+      support: false,
+      level: a.level,
+      status: 'kept',
+    }));
+    const removedNames: string[] = [];
+    let changedCount = 0;
+
     for (const sup of entry.supports) {
       const rawName = sup.name;
       const exact = normExact(rawName);
       const fam = stripRomanTier(rawName);
       const badgeKey = `${entry.index}:${exact}`;
-      const repl = bestReplacement(skillObj, equippedFams, isElemental ? 'Elemental Armament II' : 'Brutality II');
+
+      const recordReplacement = (
+        repl: string | null,
+        notePt: string,
+        noteEn: string,
+      ) => {
+        changedCount++;
+        if (repl) {
+          sanGems.push({
+            name: repl,
+            support: true,
+            level: sup.level,
+            status: 'replaced',
+            replacedFrom: rawName,
+            notePt,
+            noteEn,
+          });
+        } else {
+          removedNames.push(rawName);
+        }
+      };
 
       // 1A. Removed / Retired Patch 1.0 Support Gem
       const removed = REMOVED_SUPPORTS_1_0[exact];
       if (removed) {
+        const repl = pickUniqueReplacement(ctx, dataset, reservedFams, globalReservedExact, isGemling, [removed.replace]);
+        const fixPt = repl ? `Troque ${rawName} por ${repl}.` : `Remova ${rawName} (sem equivalente livre nesta skill).`;
+        const fixEn = repl ? `Replace ${rawName} with ${repl}.` : `Remove ${rawName} (no unused replacement needed).`;
         const badge: GemAuditBadge = {
           severity: removed.severity,
           kind: 'removed',
@@ -417,8 +991,8 @@ export function auditFollowStage(
           titleEn: `Removed in Patch 1.0 on ${skillName}: ${rawName}`,
           detailPt: removed.notePt,
           detailEn: removed.noteEn,
-          fixPt: `Troque ${rawName} por ${removed.replace}.`,
-          fixEn: `Replace ${rawName} with ${removed.replace}.`,
+          fixPt,
+          fixEn,
         };
         setBadge(gemBadges, badgeKey, badge);
         push({
@@ -429,14 +1003,15 @@ export function auditFollowStage(
           gemName: rawName,
           skillName,
           before: `${skillName}: ${rawName}`,
-          after: `${skillName}: ${removed.replace}`,
+          after: repl ? `${skillName}: ${repl}` : `Remover ${rawName}`,
           titlePt: badge.titlePt,
           titleEn: badge.titleEn,
           detailPt: badge.detailPt,
           detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
+          fixPt,
+          fixEn,
         });
+        recordReplacement(repl, removed.notePt, removed.noteEn);
         continue;
       }
 
@@ -445,6 +1020,10 @@ export function auditFollowStage(
       if (renamed) {
         const isConfluenceTrap = exact === 'elemental armament iii' && needsAilment;
         const sev: AuditSeverity = isConfluenceTrap ? 'critical' : 'info';
+        const target = isConfluenceTrap
+          ? pickUniqueReplacement(ctx, dataset, reservedFams, globalReservedExact, isGemling, ['Elemental Armament II'])
+          : pickUniqueReplacement(ctx, dataset, reservedFams, globalReservedExact, isGemling, [renamed.now]);
+        const afterName = target ?? (isConfluenceTrap ? 'Elemental Armament II' : renamed.now);
         const badge: GemAuditBadge = {
           severity: sev,
           kind: isConfluenceTrap ? 'trap' : 'renamed',
@@ -454,8 +1033,8 @@ export function auditFollowStage(
           titleEn: `Renamed in Patch 1.0 on ${skillName}: ${rawName} → ${renamed.now}`,
           detailPt: renamed.notePt,
           detailEn: renamed.noteEn,
-          fixPt: `Atualize para ${isConfluenceTrap ? 'Elemental Armament II' : renamed.now}.`,
-          fixEn: `Update to ${isConfluenceTrap ? 'Elemental Armament II' : renamed.now}.`,
+          fixPt: `Atualize para ${afterName}.`,
+          fixEn: `Update to ${afterName}.`,
         };
         setBadge(gemBadges, badgeKey, badge);
         push({
@@ -466,7 +1045,7 @@ export function auditFollowStage(
           gemName: rawName,
           skillName,
           before: `${skillName}: ${rawName}`,
-          after: `${skillName}: ${isConfluenceTrap ? 'Elemental Armament II' : renamed.now}`,
+          after: `${skillName}: ${afterName}`,
           titlePt: badge.titlePt,
           titleEn: badge.titleEn,
           detailPt: badge.detailPt,
@@ -474,10 +1053,15 @@ export function auditFollowStage(
           fixPt: badge.fixPt,
           fixEn: badge.fixEn,
         });
+        recordReplacement(target, renamed.notePt, renamed.noteEn);
+        continue;
       }
 
       // 1C. Duplicate support family inside the SAME skill (0% benefit for 2nd copy!)
       if (seenFams.has(fam)) {
+        const repl = pickUniqueReplacement(ctx, dataset, reservedFams, globalReservedExact, isGemling);
+        const fixPt = repl ? `Remova a cópia extra de ${rawName} e coloque ${repl}.` : `Remova a cópia duplicada de ${rawName}.`;
+        const fixEn = repl ? `Remove the extra copy of ${rawName} and slot ${repl}.` : `Remove the duplicate copy of ${rawName}.`;
         const badge: GemAuditBadge = {
           severity: 'high',
           kind: 'dup',
@@ -487,8 +1071,8 @@ export function auditFollowStage(
           titleEn: `Duplicate support family on ${skillName}: ${rawName}`,
           detailPt: `No PoE 2, duas gemas da mesma família ("${fam}") na mesma habilidade não acumulam — este socket entrega 0% de benefício.`,
           detailEn: `In PoE 2, two supports of the same family ("${fam}") on the same skill do not stack — this socket gives 0% benefit.`,
-          fixPt: `Remova a cópia extra de ${rawName} e coloque ${repl}.`,
-          fixEn: `Remove the extra copy of ${rawName} and slot ${repl}.`,
+          fixPt,
+          fixEn,
         };
         setBadge(gemBadges, badgeKey, badge);
         push({
@@ -499,14 +1083,16 @@ export function auditFollowStage(
           gemName: rawName,
           skillName,
           before: `${skillName}: ${rawName} (duplicado)`,
-          after: `${skillName}: ${repl}`,
+          after: repl ? `${skillName}: ${repl}` : `Remover ${rawName}`,
           titlePt: badge.titlePt,
           titleEn: badge.titleEn,
           detailPt: badge.detailPt,
           detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
+          fixPt,
+          fixEn,
         });
+        recordReplacement(repl, badge.detailPt, badge.detailEn);
+        continue;
       } else {
         seenFams.add(fam);
       }
@@ -516,10 +1102,13 @@ export function auditFollowStage(
       usageList.push({ groupIndex: entry.index, skillName, rawName });
       globalSupportUsage.set(exact, usageList);
 
-      // 1D. Real RePoE Patch 1.0 Tag Compatibility Check (ZERO BENEFIT / INCOMPATIBLE!)
+      // 1D. Real RePoE Patch 1.0 Tag Compatibility Check across ALL granted sub-skills + minion_types!
       const supObj = lookupSupport(rawName, dataset);
-      if (skillObj && supObj && !isSupportCompatible(skillObj, supObj)) {
+      if (activeObjs.length && supObj && !isSupportCompatibleWithAny(activeObjs, supObj)) {
+        const repl = pickUniqueReplacement(ctx, dataset, reservedFams, globalReservedExact, isGemling);
         const allowedStr = supObj.allowed.filter((t) => t !== 'AND' && t !== 'OR' && t !== 'NOT').slice(0, 4).join(', ');
+        const fixPt = repl ? `Substitua ${rawName} por ${repl}.` : `Remova ${rawName} desta habilidade.`;
+        const fixEn = repl ? `Replace ${rawName} with ${repl}.` : `Remove ${rawName} from this skill.`;
         const badge: GemAuditBadge = {
           severity: 'critical',
           kind: 'zero',
@@ -527,10 +1116,10 @@ export function auditFollowStage(
           shortEn: '0% DPS',
           titlePt: `Benefício ZERO em ${skillName}: ${rawName} é incompatível`,
           titleEn: `ZERO benefit on ${skillName}: ${rawName} is incompatible`,
-          detailPt: `${rawName} não funciona com as tags oficiais de ${skillName} (${skillObj.tags.slice(0, 5).join(', ')})${allowedStr ? ` — exige ${allowedStr}` : ''}. Este socket não entrega nenhum bônus.`,
-          detailEn: `${rawName} does not match ${skillName}'s official tags (${skillObj.tags.slice(0, 5).join(', ')})${allowedStr ? ` — requires ${allowedStr}` : ''}. This socket grants zero benefit.`,
-          fixPt: `Substitua ${rawName} por ${repl}.`,
-          fixEn: `Replace ${rawName} with ${repl}.`,
+          detailPt: `${rawName} não funciona com as tags oficiais de ${skillName} (${[...skTags].slice(0, 5).join(', ')})${allowedStr ? ` — exige ${allowedStr}` : ''}. Este socket não entrega nenhum bônus.`,
+          detailEn: `${rawName} does not match ${skillName}'s official tags (${[...skTags].slice(0, 5).join(', ')})${allowedStr ? ` — requires ${allowedStr}` : ''}. This socket grants zero benefit.`,
+          fixPt,
+          fixEn,
         };
         setBadge(gemBadges, badgeKey, badge);
         push({
@@ -541,363 +1130,257 @@ export function auditFollowStage(
           gemName: rawName,
           skillName,
           before: `${skillName}: ${rawName} (0% benefício)`,
-          after: `${skillName}: ${repl}`,
+          after: repl ? `${skillName}: ${repl}` : `Remover ${rawName}`,
           titlePt: badge.titlePt,
           titleEn: badge.titleEn,
           detailPt: badge.detailPt,
           detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
+          fixPt,
+          fixEn,
         });
+        recordReplacement(repl, badge.detailPt, badge.detailEn);
         continue;
       }
 
       // 1E. Damage-Breaking Anti-Synergies & Traps
       const supText = (supObj?.stats ?? []).join(' ').toLowerCase();
+      let trapFinding: {
+        severity: AuditSeverity;
+        badgeKind: GemBadgeKind;
+        shortPt: string;
+        shortEn: string;
+        titlePt: string;
+        titleEn: string;
+        detailPt: string;
+        detailEn: string;
+        prefs: string[];
+      } | null = null;
 
-      // Trap 1: Brutality / Pure Brutality on Elemental or Converted skill
       if (isElemental && (fam === 'brutality' || fam === 'pure brutality' || supText.includes('deal no elemental damage') || supText.includes('less elemental damage'))) {
-        const badge: GemAuditBadge = {
+        trapFinding = {
           severity: 'critical',
-          kind: 'trap',
+          badgeKind: 'trap',
           shortPt: 'QUEBRA',
           shortEn: 'BREAKS',
           titlePt: `Quebra o dano de ${skillName}: ${rawName}`,
           titleEn: `Breaks ${skillName}'s damage: ${rawName}`,
           detailPt: `${rawName} reduz pela metade ou zera o dano Elemental — destrói o DPS principal de ${skillName} (${elem.toUpperCase()}).`,
           detailEn: `${rawName} halves or eliminates Elemental damage — destroying ${skillName}'s main (${elem.toUpperCase()}) DPS.`,
-          fixPt: `Remova ${rawName} imediatamente e use ${repl}.`,
-          fixEn: `Remove ${rawName} immediately and slot ${repl}.`,
+          prefs: ['Elemental Armament II', 'Elemental Penetration'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
+      } else if (needsAilment && (fam === 'elemental confluence' || fam === 'elemental focus' || supText.includes('cannot inflict elemental ailments'))) {
+        trapFinding = {
           severity: 'critical',
           badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName}`,
-          after: `${skillName}: ${repl}`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 2: Elemental Confluence / Elemental Focus blocking Freeze/Shock/Ignite
-      else if (needsAilment && (fam === 'elemental confluence' || fam === 'elemental focus' || supText.includes('cannot inflict elemental ailments'))) {
-        const badge: GemAuditBadge = {
-          severity: 'critical',
-          kind: 'trap',
           shortPt: 'QUEBRA',
           shortEn: 'BREAKS',
           titlePt: `Bloqueia Ailments em ${skillName}: ${rawName}`,
           titleEn: `Blocks Ailments on ${skillName}: ${rawName}`,
           detailPt: `${rawName} impede ${skillName} de aplicar Freeze/Shock/Ignite — quebra Heralds, Ice Bite, Exposure e combos de chefe!`,
           detailEn: `${rawName} prevents ${skillName} from inflicting Freeze/Shock/Ignite — breaking Heralds, Ice Bite, Exposure and boss combos!`,
-          fixPt: `Troque ${rawName} por Elemental Armament II (mantém Ailments ativos).`,
-          fixEn: `Replace ${rawName} with Elemental Armament II (keeps Ailments working).`,
+          prefs: ['Elemental Armament II', 'Elemental Penetration'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
+      } else if (elem === 'cold' && !isFreezeConsumer && fam === 'biting frost') {
+        trapFinding = {
           severity: 'critical',
           badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName}`,
-          after: `${skillName}: Elemental Armament II`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 3: Biting Frost on Ice Shot / Cold applicator (blocks Freeze buildup!)
-      else if (elem === 'cold' && !isFreezeConsumer && fam === 'biting frost') {
-        const badge: GemAuditBadge = {
-          severity: 'critical',
-          kind: 'trap',
           shortPt: 'QUEBRA',
           shortEn: 'BREAKS',
           titlePt: `Impede congelar com ${skillName}: ${rawName}`,
           titleEn: `Prevents Freeze buildup on ${skillName}: ${rawName}`,
           detailPt: `${rawName} remove o Freeze buildup da skill — nunca use na skill aplicadora de Gelo (apenas em skill secundária que consome Freeze).`,
           detailEn: `${rawName} prevents Freeze buildup — never socket it on your main Cold applicator.`,
-          fixPt: `Troque ${rawName} por Ice Bite II ou Longshot II.`,
-          fixEn: `Replace ${rawName} with Ice Bite II or Longshot II.`,
+          prefs: ['Ice Bite II', 'Longshot II'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
-          severity: 'critical',
-          badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName}`,
-          after: `${skillName}: Ice Bite II`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 4: Multishot on Ice Shot (shards cannot gain projectiles + massive less damage/speed)
-      else if (/\bice shot\b/i.test(skillName) && fam === 'multishot') {
-        const badge: GemAuditBadge = {
+      } else if (/\bice shot\b/i.test(skillName) && fam === 'multishot') {
+        trapFinding = {
           severity: 'high',
-          kind: 'trap',
+          badgeKind: 'trap',
           shortPt: 'NERFA',
           shortEn: 'TRAP',
           titlePt: `Armadilha na Ice Shot: ${rawName}`,
           titleEn: `Ice Shot trap: ${rawName}`,
           detailPt: `Na 1.0, os 7 estilhaços da Ice Shot não ganham projéteis extras e ainda sofrem 25%–35% Less Damage e Less Attack Speed.`,
           detailEn: `In 1.0, Ice Shot's 7 shards cannot gain extra projectiles while still suffering 25%–35% Less Damage and Speed.`,
-          fixPt: `Substitua ${rawName} por Longshot II ou Ice Bite II.`,
-          fixEn: `Replace ${rawName} with Longshot II or Ice Bite II.`,
+          prefs: ['Longshot II', 'Ice Bite II', 'Cold Exposure'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
-          severity: 'high',
-          badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `Ice Shot: ${rawName}`,
-          after: `Ice Shot: Longshot II`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 5: Controlled Destruction on Crit build
-      else if (isCrit && fam === 'controlled destruction') {
-        const badge: GemAuditBadge = {
+      } else if (isCrit && fam === 'controlled destruction') {
+        trapFinding = {
           severity: 'critical',
-          kind: 'trap',
+          badgeKind: 'trap',
           shortPt: 'QUEBRA',
           shortEn: 'BREAKS',
           titlePt: `Anula Crítico em ${skillName}: ${rawName}`,
           titleEn: `Disables Critical Hits on ${skillName}: ${rawName}`,
           detailPt: `${rawName} impede a habilidade de dar acertos Críticos, destruindo todo o escalonamento de Crit Chance/Bonus.`,
           detailEn: `${rawName} prevents Critical Hits, nullifying all Critical Chance and Critical Damage scaling.`,
-          fixPt: `Troque ${rawName} por Considered Casting ou Supercritical.`,
-          fixEn: `Replace ${rawName} with Considered Casting or Supercritical.`,
+          prefs: ['Considered Casting', 'Supercritical', 'Rapid Casting II'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
-          severity: 'critical',
-          badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName}`,
-          after: `${skillName}: Considered Casting`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 6: Hourglass on primary spam/clear skill
-      else if (isMain && fam === 'hourglass' && !skTags.has('Cooldown')) {
-        const badge: GemAuditBadge = {
+      } else if (isMain && fam === 'hourglass' && !skTags.has('Cooldown')) {
+        trapFinding = {
           severity: 'high',
-          kind: 'trap',
+          badgeKind: 'trap',
           shortPt: 'TRAVA',
           shortEn: 'CD TRAP',
           titlePt: `Trava a skill principal (${skillName}): ${rawName}`,
           titleEn: `Locks main spam skill (${skillName}): ${rawName}`,
           detailPt: `${rawName} adiciona um Cooldown longo na sua skill principal de clear/spam — use Hourglass apenas em skills de burst/cooldown (ex.: Snipe, Hammer of the Gods).`,
           detailEn: `${rawName} adds a long cooldown to your main clear/spam skill — reserve Hourglass for burst/cooldown skills.`,
-          fixPt: `Mova ${rawName} para uma skill secundária de burst e use ${repl} em ${skillName}.`,
-          fixEn: `Move ${rawName} to a secondary burst skill and slot ${repl} on ${skillName}.`,
+          prefs: ['Longshot II', 'Elemental Armament II', 'Rapid Attacks II'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
-          severity: 'high',
-          badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName}`,
-          after: `${skillName}: ${repl}`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 7: Pierce + Chain conflict on Ice Shot
-      else if (/\bice shot\b/i.test(skillName) && fam === 'pierce' && hasChain) {
-        const badge: GemAuditBadge = {
+      } else if (/\bice shot\b/i.test(skillName) && fam === 'pierce' && hasChain) {
+        trapFinding = {
           severity: 'warn',
-          kind: 'trap',
+          badgeKind: 'trap',
           shortPt: 'CONFLITO',
           shortEn: 'CONFLICT',
           titlePt: `Conflito Pierce + Chain em ${skillName}`,
           titleEn: `Pierce + Chain conflict on ${skillName}`,
           detailPt: `No PoE 2, Pierce acontece antes de Chain — usar ${rawName} junto com Chain atrasa/anula os ricochetes nos packs.`,
           detailEn: `In PoE 2, Pierce resolves before Chain — pairing ${rawName} with Chain delays or cancels pack chaining.`,
-          fixPt: `Remova ${rawName} e mantenha apenas Chain III.`,
-          fixEn: `Remove ${rawName} and keep Chain III.`,
+          prefs: ['Ice Bite II', 'Cold Exposure', 'Elemental Penetration'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
-          severity: 'warn',
-          badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName} + Chain`,
-          after: `${skillName}: ${repl} + Chain`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 8: Elemental support on pure Physical (+ Brutality) skill
-      else if (isPhysical && hasBrutality && (fam === 'elemental armament' || fam === 'elemental penetration' || fam === 'elemental focus' || fam === 'cold attunement' || fam === 'fire attunement' || fam === 'lightning attunement')) {
-        const badge: GemAuditBadge = {
+      } else if (isPhysical && hasBrutality && (fam === 'elemental armament' || fam === 'elemental penetration' || fam === 'elemental focus' || fam === 'cold attunement' || fam === 'fire attunement' || fam === 'lightning attunement')) {
+        trapFinding = {
           severity: 'critical',
-          kind: 'zero',
+          badgeKind: 'zero',
           shortPt: '0% DPS',
           shortEn: '0% DPS',
           titlePt: `Benefício ZERO com Brutality em ${skillName}: ${rawName}`,
           titleEn: `ZERO benefit with Brutality on ${skillName}: ${rawName}`,
           detailPt: `${skillName} está rodando com Brutality (dano Físico puro), tornando o suporte elemental ${rawName} inútil.`,
           detailEn: `${skillName} uses Brutality (pure Physical), making the elemental support ${rawName} useless.`,
-          fixPt: `Substitua ${rawName} por Heft, Close Combat II ou Aftershock II.`,
-          fixEn: `Replace ${rawName} with Heft, Close Combat II, or Aftershock II.`,
+          prefs: ['Heft', 'Close Combat II', 'Aftershock II'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
-          severity: 'critical',
-          badgeKind: 'zero',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName}`,
-          after: `${skillName}: Heft`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 9: Wrong element Inhibitor
-      else if (
+      } else if (
         (elem === 'cold' && fam === 'cold inhibitor') ||
         (elem === 'fire' && fam === 'fire inhibitor') ||
         (elem === 'lightning' && fam === 'lightning inhibitor')
       ) {
-        const badge: GemAuditBadge = {
+        trapFinding = {
           severity: 'critical',
-          kind: 'trap',
+          badgeKind: 'trap',
           shortPt: 'QUEBRA',
           shortEn: 'BREAKS',
           titlePt: `Inibidor do próprio elemento em ${skillName}: ${rawName}`,
           titleEn: `Self-element Inhibitor on ${skillName}: ${rawName}`,
           detailPt: `${rawName} reduz/bloqueia exatamente o elemento principal (${elem.toUpperCase()}) de ${skillName}.`,
           detailEn: `${rawName} suppresses ${skillName}'s own main element (${elem.toUpperCase()}).`,
-          fixPt: `Remova ${rawName} e coloque ${repl}.`,
-          fixEn: `Remove ${rawName} and slot ${repl}.`,
+          prefs: ['Elemental Armament II', 'Elemental Penetration'],
         };
-        setBadge(gemBadges, badgeKey, badge);
-        push({
-          category: 'support',
-          severity: 'critical',
-          badgeKind: 'trap',
-          groupIndex: entry.index,
-          gemName: rawName,
-          skillName,
-          before: `${skillName}: ${rawName}`,
-          after: `${skillName}: ${repl}`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
-        });
-      }
-      // Trap 10: Concentrated Area on utility/debuff skill
-      else if (isUtility && fam === 'concentrated area') {
-        const badge: GemAuditBadge = {
+      } else if (isUtility && fam === 'concentrated area') {
+        trapFinding = {
           severity: 'warn',
-          kind: 'trap',
+          badgeKind: 'trap',
           shortPt: 'ÁREA',
           shortEn: 'AOE',
           titlePt: `Área reduzida em skill de utilidade (${skillName}): ${rawName}`,
           titleEn: `Shrunk AoE on utility skill (${skillName}): ${rawName}`,
           detailPt: `${rawName} encolhe a área de ${skillName}, dificultando aplicar Exposure/Curse/Blind nos packs.`,
           detailEn: `${rawName} shrinks ${skillName}'s radius, making it harder to apply Exposure/Curse/Blind.`,
-          fixPt: `Troque ${rawName} por Magnified Area II ou Prolonged Duration II.`,
-          fixEn: `Replace ${rawName} with Magnified Area II or Prolonged Duration II.`,
+          prefs: ['Magnified Area II', 'Prolonged Duration II'],
+        };
+      }
+
+      if (trapFinding) {
+        const repl = pickUniqueReplacement(ctx, dataset, reservedFams, globalReservedExact, isGemling, trapFinding.prefs);
+        const fixPt = repl ? `Substitua ${rawName} por ${repl}.` : `Remova ${rawName} desta habilidade.`;
+        const fixEn = repl ? `Replace ${rawName} with ${repl}.` : `Remove ${rawName} from this skill.`;
+        const badge: GemAuditBadge = {
+          severity: trapFinding.severity,
+          kind: trapFinding.badgeKind,
+          shortPt: trapFinding.shortPt,
+          shortEn: trapFinding.shortEn,
+          titlePt: trapFinding.titlePt,
+          titleEn: trapFinding.titleEn,
+          detailPt: trapFinding.detailPt,
+          detailEn: trapFinding.detailEn,
+          fixPt,
+          fixEn,
         };
         setBadge(gemBadges, badgeKey, badge);
         push({
           category: 'support',
-          severity: 'warn',
-          badgeKind: 'trap',
+          severity: trapFinding.severity,
+          badgeKind: trapFinding.badgeKind,
           groupIndex: entry.index,
           gemName: rawName,
           skillName,
           before: `${skillName}: ${rawName}`,
-          after: `${skillName}: Magnified Area II`,
-          titlePt: badge.titlePt,
-          titleEn: badge.titleEn,
-          detailPt: badge.detailPt,
-          detailEn: badge.detailEn,
-          fixPt: badge.fixPt,
-          fixEn: badge.fixEn,
+          after: repl ? `${skillName}: ${repl}` : `Remover ${rawName}`,
+          titlePt: trapFinding.titlePt,
+          titleEn: trapFinding.titleEn,
+          detailPt: trapFinding.detailPt,
+          detailEn: trapFinding.detailEn,
+          fixPt,
+          fixEn,
         });
+        recordReplacement(repl, trapFinding.detailPt, trapFinding.detailEn);
+        continue;
       }
+
+      // Valid support kept in sanitized group!
+      sanGems.push({
+        name: rawName,
+        support: true,
+        level: sup.level,
+        status: 'kept',
+      });
     }
 
-    // Under-socketed main skill in endgame (Lv 75+)
+    // Under-socketed main skill in endgame (Lv 75+) -> fill missing slots in sanitized build!
     if (isMain && level >= 75 && entry.supports.length < 5) {
+      const missingCount = 5 - entry.supports.length;
+      const addedList: string[] = [];
+      for (let m = 0; m < missingCount; m++) {
+        const pick = pickUniqueReplacement(ctx, dataset, reservedFams, globalReservedExact, isGemling);
+        if (pick) {
+          addedList.push(pick);
+          changedCount++;
+          sanGems.push({
+            name: pick,
+            support: true,
+            level: 20,
+            status: 'added',
+            notePt: 'Socket adicional recomendado para fechar 6-socket no Endgame.',
+            noteEn: 'Additional support recommended to complete a 6-socket Endgame setup.',
+          });
+        }
+      }
+      const addLabel = addedList.length ? addedList.join(', ') : 'suportes More Damage';
       push({
         category: 'support',
         severity: entry.supports.length <= 3 ? 'high' : 'warn',
         groupIndex: entry.index,
         skillName,
         before: `${skillName}: ${entry.supports.length}/5 suportes`,
-        after: `${skillName}: 5 suportes (6-socket)`,
+        after: addedList.length ? `${skillName}: +${addedList.join(' + ')}` : `${skillName}: 5 suportes (6-socket)`,
         titlePt: `${skillName} com apenas ${entry.supports.length}/5 suportes no Nv ${level}`,
         titleEn: `${skillName} has only ${entry.supports.length}/5 supports at Lv ${level}`,
         detailPt: `No endgame, cada socket vazio na habilidade principal custa ~20%–35% de DPS multiplicativo.`,
         detailEn: `In endgame, each empty support socket on your main skill costs ~20%–35% multiplicative DPS.`,
-        fixPt: `Abra os sockets restantes com Greater/Perfect Jeweller's Orb e adicione ${bestReplacement(skillObj, equippedFams, 'um multiplicador More Damage')}.`,
-        fixEn: `Open the remaining sockets with Greater/Perfect Jeweller's Orb and add ${bestReplacement(skillObj, equippedFams, 'a More Damage multiplier')}.`,
+        fixPt: `Abra os sockets restantes com Greater/Perfect Jeweller's Orb e adicione: ${addLabel}.`,
+        fixEn: `Open the remaining sockets with Greater/Perfect Jeweller's Orb and add: ${addLabel}.`,
       });
     }
+
+    sanitizedGroups.push({
+      groupIndex: entry.index,
+      label: entry.group.label || skillName,
+      activeNames,
+      gems: sanGems,
+      removedNames,
+      changedCount,
+    });
+    sanitizedGroupsByIndex.set(entry.index, {
+      ...entry.group,
+      gems: sanGems.map((g) => ({
+        name: g.name,
+        support: g.support,
+        level: g.level,
+        gameId: '',
+      })),
+    });
   }
 
   // Cross-group duplicate supports (PoE 2 allows only 1 copy per character unless Gemling Legionnaire)
@@ -1018,8 +1501,9 @@ export function auditFollowStage(
   }
 
   // =========================================================================
-  // 3. AUDIT PASSIVE TREE KEYSTONE TRAPS & LEGACY VERSION
+  // 3. AUDIT PASSIVE TREE KEYSTONE TRAPS & COMPUTE BFS ROUTE SUGGESTION
   // =========================================================================
+  const refundIds = new Set<number>();
   const tree = stage.tree;
   if (tree) {
     if (tree.version && !String(tree.version).startsWith('1_0') && !String(tree.version).startsWith('1.0')) {
@@ -1030,16 +1514,18 @@ export function auditFollowStage(
         titleEn: `Pre-1.0 passive tree version (${tree.version})`,
         detailPt: `Esta etapa foi exportada na árvore ${tree.version}. Algumas conexões, nós e Keystones mudaram no Patch 1.0.`,
         detailEn: `This stage was exported on tree version ${tree.version}. Several nodes and Keystones changed in Patch 1.0.`,
-        fixPt: 'Reimporte a build atualizada para 1.0 ou revise os nós na aba da Árvore.',
-        fixEn: 'Re-import a Patch 1.0 build or review your passive routing.',
+        fixPt: 'Reimporte a build atualizada para 1.0 ou siga a rota sugerida na aba Rota de Passivas.',
+        fixEn: 'Re-import a Patch 1.0 build or follow the route in the Passive Route tab.',
       });
     }
 
     const ksMap = dataset?.keystones ?? {};
-    const hasSpiritSkill = enabledGroups.some((e) => {
-      const sk = e.lead ? lookupSkill(e.lead.name, dataset) : null;
-      return sk?.gemType === 'spirit' || (sk?.tags ?? []).includes('HasReservation') || /\b(herald|wind dancer|ghost dance|archmage|blink|combat frenzy|cast on)\b/i.test(e.lead?.name ?? '');
-    });
+    const hasSpiritSkill = enabledGroups.some((e) =>
+      e.actives.some((a) => {
+        const sk = lookupSkill(a.name, dataset);
+        return sk?.gemType === 'spirit' || (sk?.tags ?? []).includes('HasReservation') || /\b(herald|wind dancer|ghost dance|archmage|blink|combat frenzy|cast on)\b/i.test(a.name);
+      }),
+    );
 
     for (const nid of tree.nodes || []) {
       const ks = ksMap[String(nid)];
@@ -1047,6 +1533,7 @@ export function auditFollowStage(
       const kn = ks.name.toLowerCase();
 
       if (kn === 'avatar of fire' && (mainElem === 'cold' || mainElem === 'lightning' || mainElem === 'chaos' || mainElem === 'physical')) {
+        refundIds.add(nid);
         push({
           category: 'tree',
           severity: 'critical',
@@ -1060,6 +1547,7 @@ export function auditFollowStage(
           fixEn: 'Unallocate Avatar of Fire immediately at The Hooded One.',
         });
       } else if (kn === 'resolute technique' && isCrit) {
+        refundIds.add(nid);
         push({
           category: 'tree',
           severity: 'critical',
@@ -1073,6 +1561,7 @@ export function auditFollowStage(
           fixEn: 'Unallocate Resolute Technique and solve Hit Chance via Accuracy on gear.',
         });
       } else if (kn === 'embrace the night' && hasSpiritSkill) {
+        refundIds.add(nid);
         push({
           category: 'tree',
           severity: 'critical',
@@ -1085,7 +1574,8 @@ export function auditFollowStage(
           fixPt: 'Remova Embrace the Night imediatamente.',
           fixEn: 'Unallocate Embrace the Night immediately.',
         });
-      } else if (kn === 'blood magic' && (mainIsSpell || enabledGroups.some((e) => /\barchmage\b/i.test(e.lead?.name ?? '')))) {
+      } else if (kn === 'blood magic' && (mainIsSpell || enabledGroups.some((e) => e.actives.some((a) => /\barchmage\b/i.test(a.name))))) {
+        refundIds.add(nid);
         push({
           category: 'tree',
           severity: 'critical',
@@ -1101,6 +1591,31 @@ export function auditFollowStage(
       }
     }
   }
+
+  const clsL = (build?.className || '').toLowerCase();
+  const defPref: BuildArchetype['defPref'] =
+    clsL === 'sorceress' || clsL === 'witch' ? 'es' : clsL === 'warrior' ? 'ar' : 'ev_es';
+
+  const archetype: BuildArchetype = {
+    elem: mainElem,
+    isAttack: mainIsAttack,
+    isSpell: mainIsSpell,
+    isBow: mainTags.has('Bow') || /\b(shot|arrow|snipe|barrage|salvo)\b/i.test(mainSkillName),
+    isProjectile: mainTags.has('Projectile') || mainTags.has('Bow'),
+    isMelee: mainTags.has('Melee') || mainTags.has('Slam'),
+    isMinion: mainTags.has('Minion') || mainTags.has('CreatesMinion'),
+    isArea: mainTags.has('Area'),
+    isCrit,
+    defPref,
+  };
+
+  const treeRoute = buildTreeRouteSuggestion(stage, build, dataset, archetype, refundIds);
+
+  const sanitizedStage: FollowStage = {
+    ...stage,
+    groups: stage.groups.map((g, i) => sanitizedGroupsByIndex.get(i) ?? g),
+    tree: treeRoute.sanitizedTree ?? stage.tree,
+  };
 
   // Sort findings by severity descending
   findings.sort((a, b) => SEV_RANK[b.severity] - SEV_RANK[a.severity]);
@@ -1126,5 +1641,14 @@ export function auditFollowStage(
             ? 'C'
             : 'D';
 
-  return { score, grade, counts, findings, gemBadges };
+  return {
+    score,
+    grade,
+    counts,
+    findings,
+    gemBadges,
+    sanitizedGroups,
+    sanitizedStage,
+    treeRoute,
+  };
 }

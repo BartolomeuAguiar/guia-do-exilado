@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, viewChild } from '@angular/core';
 import { DataService } from '../../background/data.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
@@ -37,6 +37,7 @@ export class FollowPageComponent {
 
   private readonly importBox = viewChild<FollowImportComponent>('side');
   protected readonly confirmStop = signal(false);
+  protected readonly previewSanitized = signal(false);
 
   // Shared with Alt+B and Alt+T: the level's stage, or the one picked here or with Q/E on the card.
   protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
@@ -45,6 +46,18 @@ export class FollowPageComponent {
   protected readonly prev = computed(() => previousStage(this.build()?.stages ?? [], this.selected()));
   protected readonly stageTitle = computed(() => this.stage()?.title.trim() || this.i18n.t('follow.stage.n', { n: this.selected() + 1 }));
   protected readonly audit = computed(() => auditFollowStage(this.stage(), this.build(), this.auditData.dataset()));
+  protected readonly displayStage = computed(() => (this.previewSanitized() && this.audit().sanitizedStage ? this.audit().sanitizedStage! : this.stage()));
+  protected readonly displayTree = computed(() => {
+    const s = this.stage();
+    if (!s) return null;
+    return this.previewSanitized() ? (this.audit().treeRoute.sanitizedTree ?? s.tree) : s.tree;
+  });
+  protected readonly displayPrevTree = computed(() => {
+    const s = this.stage();
+    if (!s) return null;
+    return this.previewSanitized() ? (s.tree ?? null) : (this.prev()?.tree ?? null);
+  });
+  protected readonly hasDisplayTree = computed(() => !!this.displayTree()?.nodes?.length);
   protected readonly hasGems = computed(() => !!this.stage()?.groups.some((g) => g.gems.length));
   protected readonly isEmptyStage = computed(() => {
     const s = this.stage();
@@ -53,6 +66,10 @@ export class FollowPageComponent {
 
   constructor() {
     this.auditData.load();
+    effect(() => {
+      this.stage();
+      this.previewSanitized.set(false);
+    });
   }
 
   protected readonly art = computed(() => {

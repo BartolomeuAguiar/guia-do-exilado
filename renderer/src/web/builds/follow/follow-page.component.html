@@ -73,26 +73,45 @@
         @if (isEmptyStage()) {
           <p class="muted empty-stage">{{ 'follow.stage.empty' | t }}</p>
         } @else {
-          <app-follow-audit [report]="audit()" [title]="stageTitle()" />
+          <app-follow-audit
+            [report]="audit()"
+            [title]="stageTitle()"
+            [preview]="previewSanitized()"
+            (previewChange)="previewSanitized.set($event)"
+          />
+          @if (previewSanitized()) {
+            <p class="banner preview-banner" role="status">
+              <app-icon name="spark" [size]="16" />
+              <span>{{ 'follow.audit.previewBanner' | t }}</span>
+              <button type="button" class="btn small ghost" (click)="previewSanitized.set(false)">
+                <app-icon name="undo" [size]="14" /> {{ 'follow.audit.previewStop' | t }}
+              </button>
+            </p>
+          }
           <div class="cols">
             @if (hasGems() || s.notes.trim()) {
               <div class="col">
-                @if (hasGems()) {
-                  <app-follow-gems [stage]="s" [prev]="prev()" [title]="stageTitle()" [audit]="audit()" />
+                @if (hasGems() && displayStage(); as ds) {
+                  <app-follow-gems
+                    [stage]="ds"
+                    [prev]="previewSanitized() ? s : prev()"
+                    [title]="stageTitle()"
+                    [audit]="previewSanitized() ? null : audit()"
+                  />
                 }
                 @if (s.notes.trim()) {
                   <app-follow-notes [text]="s.notes" [heading]="'follow.notes.stage' | t" />
                 }
               </div>
             }
-            @if (s.items.length || s.tree?.nodes?.length) {
+            @if (s.items.length || hasDisplayTree()) {
               <div class="col">
                 @if (s.items.length) {
                   <app-follow-doll [stage]="s" [prev]="prev()" [title]="stageTitle()" />
                 }
-                @if (s.tree; as tr) {
+                @if (displayTree(); as tr) {
                   @if (tr.nodes.length) {
-                    <app-follow-tree [tree]="tr" [prevTree]="prev()?.tree ?? null" [title]="stageTitle()" />
+                    <app-follow-tree [tree]="tr" [prevTree]="displayPrevTree()" [title]="stageTitle()" />
                   }
                 }
               </div>

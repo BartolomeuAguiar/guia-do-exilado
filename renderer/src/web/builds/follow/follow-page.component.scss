@@ -27,6 +27,15 @@
     border-color: rgba(240, 160, 75, 0.45);
     color: var(--warn);
   }
+  &.preview-banner {
+    margin-bottom: 0;
+    border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+    background: color-mix(in srgb, var(--ok) 11%, var(--panel));
+    color: #d6ffe6;
+    .btn {
+      margin-left: auto;
+    }
+  }
   .x {
     margin-left: auto;
     border: none;

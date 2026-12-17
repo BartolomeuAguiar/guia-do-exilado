@@ -224,5 +224,274 @@ test('Gemling Legionnaire allows duplicate supports across skills without penalt
   assert.equal(rep.counts.info, 1);
 });
 
+test('multi-skill Ice-Tipped Arrows accepts Cold Attunement, Magnified Area II, Elemental Armament II, Short Fuse I, Longshot II with 0 alerts', () => {
+  const ita = dataset.skills['ice-tipped arrows'];
+  assert.ok(ita, 'Ice-Tipped Arrows must exist in dataset');
+  assert.ok(Array.isArray(ita.tagSets) && ita.tagSets.length >= 2, 'Ice-Tipped Arrows must have multiple tagSets');
+
+  for (const supName of ['cold attunement', 'magnified area i', 'magnified area ii', 'elemental armament ii', 'short fuse i', 'longshot ii']) {
+    assert.equal(
+      isSupportCompatible(ita, dataset.supports[supName]),
+      true,
+      `Expected ${supName} to be compatible with Ice-Tipped Arrows`,
+    );
+  }
+  assert.equal(
+    isSupportCompatible(ita, dataset.supports['frozen spite']),
+    false,
+    'Frozen Spite must remain incompatible with Ice-Tipped Arrows',
+  );
+  assert.ok(
+    !ita.rec.some((r) => normExact(r) === 'frozen spite'),
+    'Stale GGG rec Frozen Spite must be pruned from Ice-Tipped Arrows rec list',
+  );
+
+  const build = {
+    format: 1,
+    id: 'test-ita',
+    name: 'Ice-Tipped Arrows Deadeye',
+    className: 'Ranger',
+    ascendancy: 'Deadeye',
+    source: { kind: 'pob', url: '' },
+    importedAt: Date.now(),
+    notes: '',
+    stages: [],
+  };
+  const stage = {
+    id: 'endgame',
+    title: 'Endgame Lv 88',
+    level: 88,
+    levelFrom: 'source',
+    act: null,
+    userLevel: null,
+    groups: [
+      {
+        label: 'Ice-Tipped Arrows',
+        enabled: true,
+        gems: [
+          gem('Ice-Tipped Arrows', false, 20),
+          gem('Cold Attunement'),
+          gem('Magnified Area II'),
+          gem('Elemental Armament II'),
+          gem('Short Fuse I'),
+          gem('Longshot II'),
+        ],
+      },
+    ],
+    items: [],
+    tree: { version: '1_0', nodes: [50459] },
+    notes: '',
+  };
+  const rep = auditFollowStage(stage, build, dataset);
+  assert.equal(rep.score, 100, `Expected score 100, got ${rep.score}: ${JSON.stringify(rep.findings)}`);
+  assert.equal(rep.findings.length, 0);
+});
+
+test('Ice-Tipped Arrows with Frozen Spite flags 0% DPS and recommends a compatible non-Frozen Spite replacement', () => {
+  const build = {
+    format: 1,
+    id: 'test-ita-fs',
+    name: 'Ice-Tipped Arrows Test',
+    className: 'Ranger',
+    ascendancy: 'Deadeye',
+    source: { kind: 'pob', url: '' },
+    importedAt: Date.now(),
+    notes: '',
+    stages: [],
+  };
+  const stage = {
+    id: 'maps',
+    title: 'Maps Lv 75',
+    level: 75,
+    levelFrom: 'source',
+    act: null,
+    userLevel: null,
+    groups: [
+      {
+        label: 'Ice-Tipped Arrows',
+        enabled: true,
+        gems: [gem('Ice-Tipped Arrows', false, 18), gem('Frozen Spite'), gem('Cold Attunement')],
+      },
+    ],
+    items: [],
+    tree: { version: '1_0', nodes: [50459] },
+    notes: '',
+  };
+  const rep = auditFollowStage(stage, build, dataset);
+  const f = rep.findings.find((x) => x.badgeKind === 'zero' && x.gemName === 'Frozen Spite');
+  assert.ok(f, 'Frozen Spite must be flagged as 0% DPS');
+  const replName = String(f.after || '').split(': ').pop() || '';
+  assert.ok(replName && normExact(replName) !== 'frozen spite', `Replacement must not be Frozen Spite (got ${f.after})`);
+  assert.ok(normExact(replName) !== 'cold attunement', `Replacement must not duplicate Cold Attunement (got ${f.after})`);
+  assert.equal(isSupportCompatible(dataset.skills['ice-tipped arrows'], dataset.supports[normExact(replName)]), true);
+});
+
+test('4 broken supports on Ice Shot get 4 distinct, compatible replacements and sanitizedStage passes re-audit cleanly', () => {
+  const build = {
+    format: 1,
+    id: 'test-unique-rep',
+    name: 'Broken Ice Shot Deadeye',
+    className: 'Ranger',
+    ascendancy: 'Deadeye',
+    source: { kind: 'pob', url: '' },
+    importedAt: Date.now(),
+    notes: '',
+    stages: [],
+  };
+  const stage = {
+    id: 'maps',
+    title: 'Maps Lv 80',
+    level: 80,
+    levelFrom: 'source',
+    act: null,
+    userLevel: null,
+    groups: [
+      {
+        label: 'Ice Shot',
+        enabled: true,
+        gems: [
+          gem('Ice Shot', false, 20),
+          gem('Considered Casting'),
+          gem('Rapid Casting II'),
+          gem('Minion Mastery'),
+          gem('Volatility'),
+          gem('Longshot II'),
+        ],
+      },
+    ],
+    items: [],
+    tree: { version: '1_0', nodes: [50459] },
+    notes: '',
+  };
+  const rep = auditFollowStage(stage, build, dataset);
+  const afters = rep.findings.filter((f) => f.after).map((f) => String(f.after).split(': ').pop() || '');
+  assert.equal(afters.length, 4, `Expected 4 replacement suggestions, got ${afters.length}: ${JSON.stringify(afters)}`);
+  const families = new Set(afters.map((n) => normExact(n).replace(/\s+(i|ii|iii|iv|v)$/i, '')));
+  assert.equal(families.size, 4, `All 4 replacements must have distinct families, got ${JSON.stringify(afters)}`);
+  for (const name of afters) {
+    assert.ok(normExact(name) !== 'longshot ii', 'Must not duplicate existing Longshot II');
+    const sup = dataset.supports[normExact(name)];
+    assert.ok(sup, `Recommended support '${name}' must exist in Patch 1.0 dataset`);
+    assert.equal(isSupportCompatible(dataset.skills['ice shot'], sup), true, `Recommended '${name}' must be compatible with Ice Shot`);
+  }
+
+  // Verify sanitizedStage produces zero duplicates and zero critical/high support errors on re-audit
+  assert.ok(rep.sanitizedStage, 'sanitizedStage must be generated');
+  assert.equal(rep.sanitizedGroups.length, 1);
+  assert.equal(rep.sanitizedGroups[0].changedCount, 4);
+  const sanitizedSupports = rep.sanitizedStage.groups[0].gems.filter((g) => g.support).map((g) => normExact(g.name));
+  assert.equal(new Set(sanitizedSupports).size, sanitizedSupports.length, 'Sanitized group must have 0 duplicate supports');
+
+  const reAudit = auditFollowStage(rep.sanitizedStage, build, dataset);
+  const badSupports = reAudit.findings.filter(
+    (f) => (f.category === 'support' || f.category === 'patch10') && (f.severity === 'critical' || f.severity === 'high'),
+  );
+  assert.equal(badSupports.length, 0, `Sanitized stage must have 0 critical/high support issues, got: ${JSON.stringify(badSupports)}`);
+});
+
+test('minion skill (Raging Spirits + Fire Attunement) and Meta group (Cast on Critical + Comet) produce 0 false positives', () => {
+  const rs = dataset.skills['raging spirits'];
+  assert.ok(rs, 'Raging Spirits must exist');
+  assert.equal(isSupportCompatible(rs, dataset.supports['fire attunement']), true, 'Fire Attunement must work on Raging Spirits via minion_types');
+
+  const build = {
+    format: 1,
+    id: 'test-meta',
+    name: 'CoC Comet Stormweaver',
+    className: 'Sorceress',
+    ascendancy: 'Stormweaver',
+    source: { kind: 'pob', url: '' },
+    importedAt: Date.now(),
+    notes: '',
+    stages: [],
+  };
+  const stage = {
+    id: 'endgame',
+    title: 'Endgame Lv 88',
+    level: 88,
+    levelFrom: 'source',
+    act: null,
+    userLevel: null,
+    groups: [
+      {
+        label: 'Cast on Critical',
+        enabled: true,
+        gems: [
+          gem('Cast on Critical', false, 20),
+          gem('Comet', false, 20),
+          gem('Elemental Penetration'),
+          gem('Boundless Energy II'),
+        ],
+      },
+      {
+        label: 'Raging Spirits',
+        enabled: true,
+        gems: [gem('Raging Spirits', false, 20), gem('Fire Attunement')],
+      },
+    ],
+    items: [],
+    tree: { version: '1_0', nodes: [] },
+    notes: '',
+  };
+  const rep = auditFollowStage(stage, build, dataset);
+  assert.equal(rep.findings.filter((f) => f.badgeKind === 'zero').length, 0, `Unexpected zero-benefit false positives: ${JSON.stringify(rep.findings)}`);
+});
+
+test('treeRoute builds shortest-path BFS Notables, removes trap Keystones into refundNodes, and produces valid sanitizedTree', () => {
+  const build = {
+    format: 1,
+    id: 'test-route',
+    name: 'Crit Ice Shot Deadeye',
+    className: 'Ranger',
+    ascendancy: 'Deadeye',
+    source: { kind: 'pob', url: '' },
+    importedAt: Date.now(),
+    notes: '',
+    stages: [],
+  };
+  const stage = {
+    id: 'maps',
+    title: 'Maps Lv 80',
+    level: 80,
+    levelFrom: 'source',
+    act: null,
+    userLevel: null,
+    groups: [
+      {
+        label: 'Ice Shot',
+        enabled: true,
+        gems: [gem('Ice Shot', false, 20), gem('Longshot II'), gem('Elemental Armament II')],
+      },
+      {
+        label: 'Herald of Ice',
+        enabled: true,
+        gems: [gem('Herald of Ice', false, 20), gem('Cold Mastery')],
+      },
+    ],
+    items: [],
+    // Include Ranger start + 2 trap Keystones (Avatar of Fire 18684, Embrace the Night 14793)
+    tree: { version: '1_0', nodes: [50459, 18684, 14793] },
+    notes: '',
+  };
+
+  const rep = auditFollowStage(stage, build, dataset);
+  const tr = rep.treeRoute;
+  assert.equal(tr.mode, 'upgrade');
+  assert.equal(tr.refundNodes.length, 2, `Expected 2 refunded trap keystones, got ${tr.refundNodes.length}`);
+  assert.ok(tr.steps.length >= 3, `Expected >= 3 BFS Notable route steps, got ${tr.steps.length}`);
+  assert.ok(tr.totalAddedPoints > 0, 'Route must report positive added points');
+  for (const st of tr.steps) {
+    assert.ok(st.pathIds.length === st.pointCost, `Step ${st.name}: pathIds length must match pointCost`);
+    assert.ok(st.pathIds[st.pathIds.length - 1] === st.nodeId, `Step ${st.name}: path must end at target Notable`);
+    assert.ok(st.stats.length > 0, `Step ${st.name}: must include official 1.0 stats`);
+  }
+  assert.ok(tr.sanitizedTree, 'sanitizedTree must be built');
+  assert.ok(!tr.sanitizedTree.nodes.includes(18684), 'Avatar of Fire must be removed from sanitizedTree');
+  assert.ok(!tr.sanitizedTree.nodes.includes(14793), 'Embrace the Night must be removed from sanitizedTree');
+  for (const id of tr.addedNodeIds) {
+    assert.ok(tr.sanitizedTree.nodes.includes(id), `Added node ${id} must be present in sanitizedTree`);
+  }
+});
+
 console.log(`${checked} follow-audit tests checked, ${errors} errors.`);
 if (errors) process.exit(1);
