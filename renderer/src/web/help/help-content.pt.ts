@@ -231,6 +231,11 @@ export const HELP_PT: HelpSection[] = [
           'Se alguma mudança não fizer mais sentido na versão nova, ela fica marcada em **Suas mudanças** para você revisar.',
         ],
       },
+      { t: 'h', text: 'Filtros do Zahduk' },
+      {
+        t: 'p',
+        text: 'Os meus filtros de item, prontos para seguir. Clique em **Seguir no site**, depois em **Follow**, e escolha o filtro no jogo.',
+      },
       { t: 'tip', text: '**Dica:** o filtro original no site continua igual. As suas mudanças ficam guardadas apenas no Guia do Exilado.' },
       { t: 'goto', label: 'Abrir o Filtro', route: '/filtro' },
     ],

@@ -231,6 +231,11 @@ export const HELP_EN: HelpSection[] = [
           'If a change no longer makes sense in the new version, it is marked in **Your changes** so you can review it.',
         ],
       },
+      { t: 'h', text: "Zahduk's Filters" },
+      {
+        t: 'p',
+        text: 'My item filters, ready to follow. Click **Follow on the site**, then **Follow**, and pick the filter in the game.',
+      },
       { t: 'tip', text: '**Tip:** the original filter on the website stays the same. Your changes are kept only in Guia do Exilado.' },
       { t: 'goto', label: 'Open the Filter', route: '/filtro' },
     ],

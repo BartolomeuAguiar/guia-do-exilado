@@ -105,6 +105,28 @@
   }
 }
 
+.side-item.accent {
+  margin-bottom: var(--space-xs);
+  border: 1px solid var(--copper-dim);
+  background: linear-gradient(180deg, #2c2016, #1f1812);
+  color: var(--copper-2);
+  font-family: var(--font-title);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.04em;
+  app-icon {
+    color: var(--copper-2);
+  }
+  &:hover {
+    border-color: var(--copper);
+    color: var(--title);
+  }
+  &.on {
+    border-color: var(--copper);
+    color: var(--title);
+    box-shadow: 0 0 12px rgba(227, 140, 70, 0.2);
+  }
+}
+
 .side-count {
   flex: none;
   margin-left: auto;

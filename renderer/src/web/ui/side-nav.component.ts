@@ -9,6 +9,8 @@ export interface SideNavItem {
   count?: number;
   section?: string;
   image?: string;
+  /** Copper highlight, for an entry that stands apart from the list (the author's filters). */
+  accent?: boolean;
 }
 
 const COLLAPSED_KEY = 'gde.sidenav.collapsed';

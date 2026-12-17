@@ -636,6 +636,30 @@ export interface LootfilterView {
 
 export type LootfilterReply<T> = T | { error: LootfilterError };
 
+export type AuthorFilterTag = 'campaign' | 'early' | 'late' | 'uber' | 'endgame';
+
+export interface AuthorFilter {
+  id: string;
+  name: string;
+  version: string;
+  /** YYYY-MM-DD, or '' when the page did not say. */
+  updatedAt: string;
+  followers: number | null;
+  description: string;
+  tags: AuthorFilterTag[];
+  url: string;
+  /** Online filter file the game downloaded for it; null while the player does not follow it. */
+  file: string | null;
+}
+
+export interface AuthorFiltersState {
+  filters: AuthorFilter[];
+  fetchedAt: number | null;
+  problem: 'login' | 'blocked' | 'shape' | 'network' | null;
+  loggedIn: boolean;
+  profileUrl: string;
+}
+
 export interface ExiladoLootfilterApi {
   status(): Promise<LootfilterReply<LootfilterStatus>>;
   pickFolder(): Promise<LootfilterReply<LootfilterStatus>>;
@@ -649,6 +673,12 @@ export interface ExiladoLootfilterApi {
   fetchUpdate(): Promise<LootfilterReply<{ sent: boolean; command: string }>>;
   sounds(): Promise<LootfilterReply<{ game: boolean; custom: string[] }>>;
   sound(pick: LootfilterSoundPick): Promise<LootfilterReply<{ mime: string; data: Uint8Array }>>;
+  /** cache: saved list only; auto: reads the site when the list is old; force: reads it now. */
+  authorList(mode: 'cache' | 'auto' | 'force'): Promise<LootfilterReply<AuthorFiltersState>>;
+  /** Visible site window for the Cloudflare check or the sign-in; the list is read from it. */
+  authorCheck(): Promise<LootfilterReply<AuthorFiltersState>>;
+  /** Opens the filter page so the player clicks Follow; resolves when that window closes. */
+  authorOpen(id: string): Promise<LootfilterReply<AuthorFiltersState>>;
   onUpdate(cb: (s: { updateAvailable: boolean }) => void): Unsub;
 }
 
