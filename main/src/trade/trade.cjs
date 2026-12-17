@@ -28,6 +28,7 @@ const PRICE_INTEREST_MS = 20 * 60 * 1000;
 const DATA_TTL_MS = 12 * 60 * 60 * 1000;
 // A failed load is not asked again on every screen opening.
 const FAIL_TTL_MS = 3 * 60 * 1000;
+const NINJA_RETRY_MS = 30 * 1000;
 const UPGRADE_MAX_ATTEMPTS = 8;
 // Same names as the trade "static" group ids.
 const NINJA_TYPES = new Set(['Currency', 'Fragments', 'Abyss', 'UncutGems', 'LineageSupportGems', 'Essences', 'SoulCores', 'Idols', 'Runes', 'Ritual', 'Expedition', 'Delirium', 'Breach', 'Verisium']);
@@ -454,10 +455,13 @@ class TradeClient {
     if (entry.value && !force && Date.now() - entry.value.at < PRICE_AGE_MS) return entry.value;
     // poe.ninja just failed: keep the old prices for a while instead of waiting on it at every check.
     if (entry.value && !force && Date.now() - (entry.failedAt || 0) < FAIL_TTL_MS) return entry.value;
+    // Nothing saved yet: repeat the last failure for a moment instead of asking again on every keystroke.
+    if (!entry.value && !force && entry.lastError && Date.now() - (entry.failedAt || 0) < NINJA_RETRY_MS) throw entry.lastError;
     try {
       return await this.downloadPrices(entry);
     } catch (err) {
       entry.failedAt = Date.now();
+      entry.lastError = err;
       if (entry.value && !force) return entry.value;
       throw err;
     }

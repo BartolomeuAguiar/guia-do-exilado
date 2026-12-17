@@ -342,7 +342,7 @@ function magicBase(item: ParsedItem): string {
 }
 
 const DEFENCE_CLASSES = /^(Body Armours|Helmets|Gloves|Boots|Shields|Tower Shields|Crest Shields|Targes)$/;
-// 1.0 shield classes still live on PoE2DB's Shields_<attr> pages.
+// 1.0 shield classes have their own PoE2DB pages (Tower_Shields_<attr>, Targes_<attr>...).
 const SHIELD_CLASSES = /^(Tower Shields|Crest Shields|Targes)$/;
 
 const BASE_PAGES: [RegExp, RegExp][] = [
@@ -365,6 +365,6 @@ export function modifiersPage(item: ParsedItem): string {
     has(/^Evasion/i) ? 'dex' : '',
     has(/^Energy Shield/i) ? 'int' : '',
   ].filter(Boolean);
-  const page = SHIELD_CLASSES.test(cls) ? 'Shields' : cls;
+  const page = SHIELD_CLASSES.test(cls) ? cls.replace(/ /g, '_') : cls;
   return attrs.length ? page + '_' + attrs.join('_') : page;
 }

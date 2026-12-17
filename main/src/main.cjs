@@ -13,7 +13,7 @@ const { TradeClient } = require('./trade/trade.cjs');
 const { Updater } = require('./app/updater.cjs');
 const { ChannelWatcher } = require('./app/channel.cjs');
 const shared = require('./app/shared.cjs');
-const { dlog } = require('./app/debug-log.cjs');
+const { dlog, logUrl } = require('./app/debug-log.cjs');
 const security = require('./app/security.cjs');
 const tradeCheck = require('./trade/trade-check-window.cjs');
 const { RENDERER_DIR } = require('./app/constants.cjs');
@@ -155,7 +155,7 @@ app.on('web-contents-created', (_e, wc) => {
     if (tradeAuth.isLoginContents(wc) || tradeCheck.isCheckContents(wc) || followPages.isPageContents(wc) || authorWindow.isAuthorContents(wc)) return;
     if (security.isAllowedNavigation(url, navRules)) return;
     ev.preventDefault();
-    dlog('navegação bloqueada', { url: String(url).slice(0, 80) });
+    dlog('navegação bloqueada', { url: logUrl(url) });
   };
   wc.on('will-navigate', guard);
   wc.on('will-redirect', guard);

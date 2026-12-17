@@ -198,6 +198,7 @@ export const LABELS: Record<string, string> = {
   'Nível do Item': 'Item Level',
   'Nível da Área': 'Area Level',
   'Nível da Pedra-guia': 'Waystone Tier',
+  'Nível dos Monstros': 'Monster Level',
   'Tamanho da Pilha': 'Stack Size',
   Encaixes: 'Sockets',
   Qualidade: 'Quality',

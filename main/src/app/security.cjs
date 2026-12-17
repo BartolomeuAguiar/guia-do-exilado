@@ -43,8 +43,11 @@ function stripTestEnv(env) {
 
 // --- IPC senders ---------------------------------------------------------------------------------
 
-// Channels only the main window uses: sign-in to the trade site and folder pickers.
-const MAIN_WINDOW_ONLY = new Set(['trade:auth-login', 'trade:auth-logout', 'pob:pick-folder', 'pob:pick-xml', 'shell:openExports']);
+// Channels only the main window uses: sign-in to the trade site, folder pickers and the ones that type into the game.
+const MAIN_WINDOW_ONLY = new Set([
+  'trade:auth-login', 'trade:auth-logout', 'pob:pick-folder', 'pob:pick-xml', 'shell:openExports',
+  'lootfilter:apply', 'lootfilter:fetch-update', 'anoints:search',
+]);
 
 // IPC only from the top frame of an app page (same rule as navigation); a few channels only from the main window.
 function isTrustedSender({ channel, frameUrl, isTopFrame, isMainWindow }, rules) {

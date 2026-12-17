@@ -142,6 +142,8 @@ function registerAppIpc() {
   });
   ipcMain.handle('state:get', () => shared.stateStore.read());
   ipcMain.handle('state:set', (_e, data) => {
+    // Same cap as config:set, so a page bug cannot grow state.json without limit.
+    if (!data || typeof data !== 'object' || JSON.stringify(data).length > 2 * 1024 * 1024) return false;
     return shared.stateStore.write(data);
   });
   ipcMain.on('env:key-capture', (e, on) => {
