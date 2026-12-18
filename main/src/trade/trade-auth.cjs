@@ -4,12 +4,13 @@ const { BrowserWindow, session, shell } = require('electron');
 const shared = require('../app/shared.cjs');
 const { dlog, logUrl } = require('../app/debug-log.cjs');
 const { tr } = require('../app/lang.cjs');
+const { SITE, API, SITE_HOST_RE } = require('./trade-site.cjs');
 
 const PARTITION = 'persist:ggg-trade';
-const SITE = 'https://www.pathofexile.com';
 // Anything else goes to the system browser. A sign-in that leaves this window midway breaks (the provider's cookie stays here),
 // so the whole Steam and Microsoft/Xbox flows are allowed.
 const LOGIN_HOSTS = [
+  SITE_HOST_RE,
   /(^|\.)pathofexile\.com$/i,
   /(^|\.)steamcommunity\.com$/i,
   /(^|\.)steampowered\.com$/i,
@@ -49,7 +50,7 @@ function authSession() {
     ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
     // The session cookie has no expiry, so Chromium would drop it on close; keep it until sign-out or a 401.
     ses.cookies.on('changed', (_ev, cookie, _cause, removed) => {
-      if (removed || !cookie.session || cookie.name !== 'POESESSID' || !/(^|\.)pathofexile\.com$/i.test(cookie.domain || '')) return;
+      if (removed || !cookie.session || cookie.name !== 'POESESSID' || !SITE_HOST_RE.test(cookie.domain || '')) return;
       writeCookie(ses, cookie, Math.floor(Date.now() / 1000) + KEEP_SESSION_S).catch((err) =>
         dlog('trade login: sessão não guardada', { msg: err.message }),
       );
@@ -118,11 +119,13 @@ async function canSign() {
   return !expired && (await hasSiteCookie());
 }
 
-// 200 = signed in, 401 or /login redirect = not; anything else (Cloudflare 403, site down) = null, last state kept.
+// The ignore list answers only signed in (checked 18/12/2026): 200 = signed in, 401 = not; anything else (Cloudflare 403, site down) = null, last state kept.
 async function askSite() {
-  const res = await authSession().fetch(`${SITE}/my-account`, {
+  const ses = authSession();
+  const res = await ses.fetch(`${API}/ignore`, {
     credentials: 'include',
     redirect: 'manual',
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     signal: AbortSignal.timeout(10_000),
   });
   if (res.status === 401 || (res.status >= 300 && res.status < 400)) return { loggedIn: false, account: '' };
@@ -130,17 +133,8 @@ async function askSite() {
     dlog('trade login: estado desconhecido', { status: res.status });
     return null;
   }
-  const html = await res.text().catch(() => '');
-  const m = /\/account\/view-profile\/([^"'/?#<\s]+)/i.exec(html);
-  let account = '';
-  if (m) {
-    try {
-      account = decodeURIComponent(m[1]).slice(0, 64);
-    } catch {
-      account = '';
-    }
-  }
-  return { loggedIn: true, account };
+  // The new site shows the account name only through its own token, so the app just says "signed in".
+  return { loggedIn: true, account: '' };
 }
 
 function publicState() {
@@ -236,7 +230,7 @@ function login() {
     } catch {
       return;
     }
-    if (!/(^|\.)pathofexile\.com$/i.test(u.hostname) || /^\/login/i.test(u.pathname)) return;
+    if (!SITE_HOST_RE.test(u.hostname) || /^\/login/i.test(u.pathname)) return;
     if (/^\/my-account/i.test(u.pathname)) {
       expired = false;
       state = { loggedIn: true, account: state.account, checkedAt: 0 };

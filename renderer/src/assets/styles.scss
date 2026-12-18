@@ -555,3 +555,15 @@ code {
     }
   }
 }
+
+// Discord channel name, shown the way Discord draws it so players recognize it.
+.dc-room {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: rgba(88, 101, 242, 0.22);
+  color: #c9cdf7;
+  font-family: system-ui, sans-serif;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
