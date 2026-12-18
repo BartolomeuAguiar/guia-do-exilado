@@ -15,11 +15,24 @@
     } @else {
       <div class="seg kinds" role="tablist">
         @for (k of kinds; track k) {
-          <button type="button" role="tab" [class.on]="kind() === k" [attr.aria-selected]="kind() === k" (click)="kind.set(k)">{{ 'svc.new.kind.' + k | t }}</button>
+          <button type="button" role="tab" [class.on]="kind() === k" [attr.aria-selected]="kind() === k" (click)="kind.set(k)">
+            {{ 'svc.new.kind.' + k | t }}
+            <span class="cnt" [class.full]="state.fullKinds()[k]">{{ state.activeCount()[k] }}/{{ maxActive[k] }}</span>
+          </button>
         }
       </div>
 
-      <div class="grid2">
+      @if (full()) {
+        <div class="limit" role="status">
+          <app-icon name="info" [size]="18" />
+          <div>
+            <b>{{ 'svc.limit.box.' + kind() | t: { max: maxActive[kind()] } }}</b>
+            <span>{{ 'svc.limit.del.' + kind() + '.a' | t }} <button type="button" class="link" (click)="closed.emit(true)">{{ 'svc.mine' | t }}</button> {{ 'svc.limit.del.' + kind() + '.b' | t }}</span>
+          </div>
+        </div>
+      }
+
+      <div class="grid2" [class.faded]="full()" [attr.inert]="full() ? '' : null">
         <div class="f">
           <span class="lbl">{{ 'svc.new.category' | t }}</span>
           <app-select [options]="typeOptions()" [value]="type()" [sort]="false" (valueChange)="type.set($any($event))" [label]="'svc.new.category' | t" />
@@ -119,7 +132,7 @@
         }
         <span class="grow"></span>
         <button class="btn" (click)="close()">{{ 'svc.new.cancel' | t }}</button>
-        <button class="btn primary" [disabled]="!!state.busy() || !!problem()" (click)="publish()">{{ 'svc.new.publish' | t }}</button>
+        <button class="btn primary" [disabled]="!!state.busy() || full() || !!problem()" (click)="publish()">{{ 'svc.new.publish' | t }}</button>
       </div>
     }
   </div>

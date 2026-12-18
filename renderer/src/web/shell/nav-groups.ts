@@ -1,10 +1,12 @@
-// Top bar: five groups on the first row, the screens of the chosen group on the second.
-export type NavGroupId = 'progress' | 'items' | 'market' | 'utilities' | 'services';
+// Side menu: every screen is always visible, under its group's caption.
+export type NavGroupId = 'progress' | 'items' | 'market' | 'more';
 
 export interface NavLink {
   readonly path: string;
   // Screens that live inside /ferramentas or /servicos are picked by ?tab=.
   readonly tab?: string;
+  // Other ?tab= values shown as tabs inside the same screen (Tools: Alarms and Notes; Services: Market and My listings).
+  readonly alsoTabs?: readonly string[];
   readonly icon: string;
   readonly label: string;
 }
@@ -15,10 +17,12 @@ export interface NavGroup {
   readonly links: readonly NavLink[];
 }
 
-const TOOLS = '/ferramentas';
+export const TOOLS = '/ferramentas';
 const SERVICES = '/servicos';
 // The screen each tabbed page opens with no (or an unknown) ?tab=.
 const DEFAULT_TAB: Readonly<Record<string, string>> = { [TOOLS]: 'macros', [SERVICES]: 'services' };
+// The tabs shown inside the Tools screen; Craft, Anoints and Live search have their own menu entries.
+export const TOOLS_PAGE_TABS: readonly string[] = ['macros', 'alarm', 'notes'];
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
@@ -51,21 +55,11 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
-    id: 'utilities',
-    label: 'nav.group.utilities',
+    id: 'more',
+    label: 'nav.group.more',
     links: [
-      { path: TOOLS, tab: 'macros', icon: 'chat', label: 'tools.tab.macros' },
-      { path: TOOLS, tab: 'alarm', icon: 'timer', label: 'tools.tab.alarm' },
-      { path: TOOLS, tab: 'notes', icon: 'scroll', label: 'tools.tab.notes' },
-    ],
-  },
-  {
-    id: 'services',
-    label: 'nav.group.services',
-    links: [
-      { path: SERVICES, tab: 'services', icon: 'users', label: 'svc.tab.services' },
-      { path: SERVICES, tab: 'market', icon: 'coins', label: 'svc.tab.market' },
-      { path: SERVICES, tab: 'mine', icon: 'scroll', label: 'svc.tab.mine' },
+      { path: TOOLS, tab: 'macros', alsoTabs: ['alarm', 'notes'], icon: 'wrench', label: 'nav.tools' },
+      { path: SERVICES, tab: 'services', alsoTabs: ['market', 'mine'], icon: 'users', label: 'nav.group.services' },
     ],
   },
 ];
@@ -75,14 +69,16 @@ export interface NavMatch {
   readonly link: NavLink;
 }
 
+const linkTabs = (l: NavLink): readonly (string | null)[] => [l.tab ?? null, ...(l.alsoTabs ?? [])];
+
 // Finds the screen for a path like '/ferramentas' plus its ?tab=; null for screens outside the groups (Help, Settings, Castles).
 export function findNav(path: string, tab: string | null): NavMatch | null {
-  // An unknown ?tab= opens the page's first screen, so the bar must point there too.
+  // An unknown ?tab= opens the page's first screen, so the menu must point there too.
   const fallback = DEFAULT_TAB[path];
-  const known = tab && NAV_GROUPS.some((g) => g.links.some((l) => l.path === path && l.tab === tab));
+  const known = tab && NAV_GROUPS.some((g) => g.links.some((l) => l.path === path && linkTabs(l).includes(tab)));
   const wanted = fallback ? (known ? tab : fallback) : null;
   for (const group of NAV_GROUPS) {
-    const link = group.links.find((l) => l.path === path && (l.tab ?? null) === wanted);
+    const link = group.links.find((l) => l.path === path && linkTabs(l).includes(wanted));
     if (link) return { group, link };
   }
   return null;

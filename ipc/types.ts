@@ -1285,6 +1285,8 @@ export type ServicesErrorCode =
   | 'not_found'
   | 'taken'
   | 'limit'
+  | 'full_service'
+  | 'full_sell'
   | 'too_soon'
   | 'not_verified'
   | 'self'

@@ -42,6 +42,56 @@
 
 .kinds {
   align-self: flex-start;
+  .cnt {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    &.full {
+      background: rgba(240, 160, 75, 0.16);
+      color: var(--warn);
+    }
+  }
+}
+
+.limit {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(240, 160, 75, 0.35);
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, rgba(240, 160, 75, 0.12), rgba(240, 160, 75, 0.03));
+  > app-icon {
+    margin-top: 1px;
+    color: var(--warn);
+  }
+  b {
+    display: block;
+    color: var(--title);
+    font-weight: 700;
+  }
+  span {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--copper-2);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+}
+
+.grid2.faded {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .grid2 {

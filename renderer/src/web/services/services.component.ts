@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TPipe } from '../i18n/i18n';
 import { IconComponent } from '../ui/icon.component';
 import { SelectComponent } from '../ui/select.component';
+import { PageHeadComponent, PageHeadTab } from '../ui/page-head.component';
 import { ServicesCreateComponent } from './services-create.component';
 import { ServicesListComponent } from './services-list.component';
 import { ServicesMarketComponent } from './services-market.component';
@@ -11,10 +12,10 @@ import { ServicesMineComponent } from './services-mine.component';
 import { ServicesState } from './services.state';
 import { VIEWS, type ServicesView } from './services-view';
 
-// Serviços group: ?tab=services|market|mine picks the screen. Browser test: #/servicos?demo=1.
+// One menu entry; ?tab=services|market|mine picks the screen through the tabs on top. Browser test: #/servicos?demo=1.
 @Component({
   selector: 'app-services',
-  imports: [TPipe, IconComponent, SelectComponent, ServicesCreateComponent, ServicesListComponent, ServicesMarketComponent, ServicesMineComponent],
+  imports: [TPipe, IconComponent, SelectComponent, PageHeadComponent, ServicesCreateComponent, ServicesListComponent, ServicesMarketComponent, ServicesMineComponent],
   providers: [ServicesState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services.component.html',
@@ -23,6 +24,11 @@ import { VIEWS, type ServicesView } from './services-view';
 export class ServicesComponent {
   protected readonly state = inject(ServicesState);
   private router = inject(Router);
+  protected readonly tabs: readonly PageHeadTab[] = VIEWS.map((id) => ({ id, label: 'svc.tab.' + id }));
+
+  protected selectTab(id: string): void {
+    void this.router.navigate(['/servicos'], { queryParams: { tab: id } });
+  }
 
   constructor() {
     inject(ActivatedRoute)

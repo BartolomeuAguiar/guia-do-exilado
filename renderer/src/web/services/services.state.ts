@@ -4,7 +4,7 @@ import { ConfigService } from '../background/config.service';
 import { I18n } from '../i18n/i18n';
 import type { SelectOption } from '../ui/select.component';
 import { DEMO_LEAGUE } from './services-demo';
-import type { DivRates, ServicesView } from './services-view';
+import { MAX_ACTIVE, type DivRates, type ServicesView } from './services-view';
 
 export interface ServicesNote {
   key: string;
@@ -45,6 +45,15 @@ export class ServicesState {
   readonly myIds = computed(() => new Set((this.me()?.services ?? []).map((s) => s.id)));
   // Only verified characters may post.
   readonly verifiedLinks = computed(() => (this.me()?.links ?? []).filter((l) => l.verified));
+  readonly activeCount = computed<PerKind<number>>(() => {
+    const now = this.now();
+    const live = (this.me()?.services ?? []).filter((s) => s.expiresAt > now);
+    return { service: live.filter((s) => s.kind === 'service').length, sell: live.filter((s) => s.kind === 'sell').length };
+  });
+  readonly fullKinds = computed<PerKind<boolean>>(() => {
+    const n = this.activeCount();
+    return { service: n.service >= MAX_ACTIVE.service, sell: n.sell >= MAX_ACTIVE.sell };
+  });
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -163,7 +172,8 @@ export class ServicesState {
       const r = await fn();
       if (!r.ok) {
         this.flash(key, r.error, true);
-        if (r.code === 'login') void this.loadMe();
+        // The server knows better: refresh the sign-in or the listing counts.
+        if (r.code === 'login' || r.code === 'full_service' || r.code === 'full_sell') void this.loadMe();
         return false;
       }
       done?.(r.data);

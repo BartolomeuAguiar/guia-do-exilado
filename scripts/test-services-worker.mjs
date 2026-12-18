@@ -518,21 +518,38 @@ await test('serviços: campos novos validados por tipo de anúncio', async () =>
   assert.equal(DB.raw.prepare("SELECT count FROM limits WHERE kind = 'service' AND discord_id = ?").get(users.ana.id).count, 2, 'bad input spends no daily slot');
 });
 
-await test('serviços: até 10 ativos e 10 por dia', async () => {
+await test('serviços: até 2 serviços e 4 vendas no ar por pessoa, 10 por dia', async () => {
+  const daily = () => DB.raw.prepare("SELECT count FROM limits WHERE kind = 'service' AND discord_id = ?").get(users.ana.id).count;
   const make = () => call('POST', '/v1/services', { token: tokens.ana, body: ad(anaLink.id, { type: 'craft', title: 'Craft de arma', amount: 5, currency: 'exalted' }) });
-  // Two already exist; a bulk ad counts toward the same cap.
-  const sell = await call('POST', '/v1/services', { token: tokens.ana, body: bulk(anaLink.id) });
-  assert.equal(sell.status, 200, sell.text);
-  for (let i = 0; i < 7; i++) assert.equal((await make()).status, 200);
-  const eleventh = await make();
-  assert.deepEqual([eleventh.status, eleventh.data], [409, { error: 'limit' }]);
-  assert.equal((await call('DELETE', `/v1/services/${sell.data.service.id}`, { token: tokens.ana })).status, 200);
-  const me = await call('GET', '/v1/me', { token: tokens.ana });
-  const del = me.data.services.find((x) => x.type === 'craft');
-  assert.equal((await call('DELETE', `/v1/services/${del.id}`, { token: tokens.bruno })).status, 404);
-  assert.deepEqual((await call('DELETE', `/v1/services/${del.id}`, { token: tokens.ana })).data, { ok: true });
-  const daily = await make();
-  assert.deepEqual([daily.status, daily.data], [429, { error: 'limit' }]);
+  const sell = () => call('POST', '/v1/services', { token: tokens.ana, body: bulk(anaLink.id) });
+  // Two services already exist.
+  const third = await make();
+  assert.deepEqual([third.status, third.data], [409, { error: 'full_service' }]);
+  assert.equal(daily(), 2, 'refused by the cap spends no daily slot');
+  // Full services do not block sales.
+  const sells = [];
+  for (let i = 0; i < 4; i++) {
+    const r = await sell();
+    assert.equal(r.status, 200, r.text);
+    sells.push(r.data.service);
+  }
+  const fifth = await sell();
+  assert.deepEqual([fifth.status, fifth.data], [409, { error: 'full_sell' }]);
+  assert.deepEqual([(await make()).status, daily()], [409, 6]);
+
+  assert.equal((await call('DELETE', `/v1/services/${sells[0].id}`, { token: tokens.bruno })).status, 404);
+  assert.deepEqual((await call('DELETE', `/v1/services/${sells[0].id}`, { token: tokens.ana })).data, { ok: true });
+  let last = await sell();
+  assert.equal(last.status, 200, 'deleting frees the slot');
+  // Daily cap still applies on top: 7 used so far.
+  for (let i = 0; i < 3; i++) {
+    assert.equal((await call('DELETE', `/v1/services/${last.data.service.id}`, { token: tokens.ana })).status, 200);
+    last = await sell();
+    assert.equal(last.status, 200, `sell ${i + 8}`);
+  }
+  assert.equal((await call('DELETE', `/v1/services/${last.data.service.id}`, { token: tokens.ana })).status, 200);
+  const over = await sell();
+  assert.deepEqual([over.status, over.data], [429, { error: 'limit' }]);
 });
 
 await test('lista: liga obrigatória, memória de 60 s sem cache HTTP, esconde banido e vencido', async () => {
@@ -543,7 +560,7 @@ await test('lista: liga obrigatória, memória de 60 s sem cache HTTP, esconde b
   const first = await call('GET', `/v1/services?league=${L}`);
   assert.equal(first.status, 200);
   assert.equal(first.headers.get('cache-control'), 'no-store');
-  assert.equal(first.data.services.length, 8);
+  assert.equal(first.data.services.length, 2);
   assert.ok(first.data.services.every((s) => s.owner.id === users.ana.id));
   assert.equal(DB.stats.queries - q0, 1, 'one query: rep comes from users, no vouches scan');
   const q1 = DB.stats.queries;
@@ -567,7 +584,7 @@ await test('lista: liga obrigatória, memória de 60 s sem cache HTTP, esconde b
   DB.raw.prepare('UPDATE services SET expires_at = ? WHERE id = ?').run(clock - 1, anaService.id + 1);
   advance(61e3);
   const after = await call('GET', `/v1/services?league=${L}`);
-  assert.equal(after.data.services.length, 7, 'expired hidden');
+  assert.equal(after.data.services.length, 1, 'expired hidden');
   assert.ok(after.data.services[0].createdAt >= after.data.services.at(-1).createdAt, 'newest first');
 });
 
@@ -928,6 +945,9 @@ await test('discord: /ligar, /personagem, /servico, /pedir, /vouch e /rep', asyn
   assert.equal(card.title, 'Mato chefes');
   assert.equal(card.fields[0].value, '**2** Exalted');
   assert.ok(!card.fields.some((x) => x.name.startsWith('Horário')), 'no schedule field');
+  // /servico goes through the same per-kind cap.
+  assert.match((await servico(2, 'exalted')).data.data.content, /ID \d+/);
+  assert.equal((await servico(2, 'exalted')).data.data.content, 'Você já tem 2 serviços no ar. Apague um para anunciar outro.');
 
   // /pedir only looks at services: a newer bulk ad of the same character is skipped.
   const brunoLink = DB.raw.prepare("SELECT id FROM links WHERE character = 'BrunoBoss'").get().id;

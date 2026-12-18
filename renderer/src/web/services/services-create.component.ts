@@ -2,9 +2,10 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inj
 import type { ServiceCurrency, ServiceDraft, ServiceEta, ServiceKind } from '../background/bridge';
 import { I18n, TPipe } from '../i18n/i18n';
 import { SelectComponent, type SelectOption } from '../ui/select.component';
+import { IconComponent } from '../ui/icon.component';
 import { SvcPriceComponent } from './services-bits.component';
 import { ServicesState } from './services.state';
-import { CURRENCIES, CURRENCY_IMAGES, CURRENCY_NAMES, ETAS, WEEK, dayOn, typeKey, typesOf } from './services-view';
+import { CURRENCIES, CURRENCY_IMAGES, CURRENCY_NAMES, ETAS, MAX_ACTIVE, WEEK, dayOn, typeKey, typesOf } from './services-view';
 
 const KINDS: readonly ServiceKind[] = ['service', 'sell'];
 const MAX_AMOUNT = 1e6;
@@ -23,7 +24,7 @@ const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-
 // The "new listing" window: service or bulk sale, always from a verified character.
 @Component({
   selector: 'app-services-create',
-  imports: [TPipe, SelectComponent, SvcPriceComponent],
+  imports: [TPipe, IconComponent, SelectComponent, SvcPriceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './services-create.component.html',
   styleUrls: ['./services-shared.scss', './services-create.component.scss'],
@@ -40,6 +41,7 @@ export class ServicesCreateComponent {
   protected readonly etas = ETAS;
   protected readonly week = WEEK;
   protected readonly limits = { title: TITLE[1], needs: NEEDS_MAX, details: DETAILS_MAX };
+  protected readonly maxActive = MAX_ACTIVE;
 
   protected readonly kind = signal<ServiceKind>(this.state.view() === 'market' ? 'sell' : 'service');
   protected readonly type = signal<string>('');
@@ -57,6 +59,7 @@ export class ServicesCreateComponent {
   protected readonly details = signal('');
 
   protected readonly bulk = computed(() => this.kind() !== 'service');
+  protected readonly full = computed(() => this.state.fullKinds()[this.kind()]);
   protected readonly links = computed(() => this.state.verifiedLinks());
   protected readonly typeOptions = computed<SelectOption[]>(() => typesOf(this.kind()).map((t) => ({ value: t, label: this.i18n.t(typeKey(this.kind(), t)) })));
   protected readonly linkOptions = computed<SelectOption[]>(() => this.links().map((l) => ({ value: l.id, label: `${l.character} · ${l.league}` })));
@@ -106,7 +109,7 @@ export class ServicesCreateComponent {
   }
 
   protected async publish(): Promise<void> {
-    if (this.problem() || !this.linkId()) return;
+    if (this.full() || this.problem() || !this.linkId()) return;
     const draft: ServiceDraft = {
       linkId: this.linkId(),
       kind: this.kind(),

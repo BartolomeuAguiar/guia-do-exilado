@@ -14,7 +14,8 @@ const CODE_TTL = 30 * MINUTE;
 const VOUCH_MIN = 15 * MINUTE;
 const VOUCH_MAX = 14 * DAY;
 const MAX_LINKS = 3;
-const MAX_ACTIVE = 10;
+// Active listings per person, by kind.
+const MAX_ACTIVE = { service: 2, sell: 4 };
 const LIST_MAX = 100;
 const LIST_CACHE_MS = 60e3;
 const VOUCH_REPEAT = 30 * DAY;
@@ -65,7 +66,7 @@ const TIERS = [
   ['silver', 15, 'ROLE_SILVER'],
   ['bronze', 5, 'ROLE_BRONZE'],
 ];
-const STATUS = { bad_input: 400, login: 401, banned: 403, not_found: 404, taken: 409, limit: 409, too_soon: 409, young: 409, not_verified: 409, self: 409, already: 409, server: 500 };
+const STATUS = { bad_input: 400, login: 401, banned: 403, not_found: 404, taken: 409, limit: 409, full_service: 409, full_sell: 409, too_soon: 409, young: 409, not_verified: 409, self: 409, already: 409, server: 500 };
 const RE = {
   character: /^[\p{L}\p{N}_]{3,23}$/u,
   account: /^[^#\s]{1,32}#\d{4}$/u,
@@ -575,19 +576,20 @@ async function createService(c, user, input, fromApp) {
   const DB = c.env.DB;
   const [links, active] = await DB.batch([
     DB.prepare('SELECT id, character, league, verified_at FROM links WHERE id = ? AND discord_id = ?').bind(linkId, user.id),
-    DB.prepare('SELECT COUNT(*) AS n FROM services WHERE discord_id = ? AND expires_at > ?').bind(user.id, c.now),
+    DB.prepare('SELECT COUNT(*) AS n FROM services WHERE discord_id = ? AND kind = ? AND expires_at > ?').bind(user.id, ad.kind, c.now),
   ]);
   const link = links.results[0];
   if (!link) fail('not_found');
   // Only a character proven by the in-game whisper may advertise; otherwise anyone could post as someone else.
   if (link.verified_at == null) fail('not_verified');
-  if (active.results[0].n >= MAX_ACTIVE) fail('limit');
+  const full = `full_${ad.kind}`;
+  if (active.results[0].n >= MAX_ACTIVE[ad.kind]) fail(full);
   await useLimit(c, user.id, 'service');
   // price is the old free-text column, kept NOT NULL for existing databases.
   const row = await DB.prepare(
     'INSERT INTO services (link_id, discord_id, kind, type, title, price, amount, currency, qty, min_qty, eta, needs, days, from_min, to_min, tz, details, league, created_at, expires_at) ' +
       "SELECT ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? " +
-      `WHERE (SELECT COUNT(*) FROM services WHERE discord_id = ? AND expires_at > ?) < ? RETURNING ${SERVICE_COLS}`,
+      `WHERE (SELECT COUNT(*) FROM services WHERE discord_id = ? AND kind = ? AND expires_at > ?) < ? RETURNING ${SERVICE_COLS}`,
   )
     .bind(
       link.id,
@@ -610,11 +612,12 @@ async function createService(c, user, input, fromApp) {
       c.now,
       c.now + SERVICE_TTL,
       user.id,
+      ad.kind,
       c.now,
-      MAX_ACTIVE,
+      MAX_ACTIVE[ad.kind],
     )
     .first();
-  if (!row) fail('limit');
+  if (!row) fail(full);
   const service = serviceOut(
     { ...row, character: link.character, verified_at: link.verified_at, owner_id: user.id, owner_name: user.name },
     await repOf(c, user.id),
@@ -1023,6 +1026,8 @@ const MSG = {
   not_found: ['Não encontrei isso.', 'I could not find that.'],
   taken: ['Esse personagem já está ligado a outra pessoa.', 'That character is already linked to someone else.'],
   limit: ['Você chegou ao limite. Tente mais tarde.', 'You reached the limit. Try again later.'],
+  full_service: ['Você já tem 2 serviços no ar. Apague um para anunciar outro.', 'You already have 2 services up. Delete one to post another.'],
+  full_sell: ['Você já tem 4 vendas no ar. Apague uma para anunciar outra.', 'You already have 4 sales up. Delete one to post another.'],
   too_soon: ['Ainda é cedo: espere 15 minutos depois do pedido.', 'Too soon: wait 15 minutes after the request.'],
   young: ['Sua conta do Discord é muito nova para avaliar.', 'Your Discord account is too new to rate.'],
   not_verified: ['Esse personagem ainda não foi conferido. Abra um ticket para a equipe conferir.', 'This character is not verified yet. Open a ticket so the team can verify it.'],

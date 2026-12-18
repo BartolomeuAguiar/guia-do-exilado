@@ -33,7 +33,7 @@ const MAX_SERVICES = 100;
 const MAX_LINKS = 10;
 const MAX_REQUESTS = 200;
 
-const ERROR_CODES = ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'focus', 'busy', 'failed', 'cancelled'];
+const ERROR_CODES = ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'young', 'not_verified', 'self', 'already', 'server', 'offline', 'focus', 'busy', 'failed', 'cancelled'];
 
 class ServiceError extends Error {
   constructor(code) {
@@ -373,6 +373,10 @@ function errorText(code) {
       return tr('Esse personagem já está ligado a outra conta.', 'That character is already linked to another account.');
     case 'limit':
       return tr('Você chegou ao limite. Tente de novo mais tarde.', 'You reached the limit. Try again later.');
+    case 'full_service':
+      return tr('Você já tem 2 serviços no ar. Apague um para anunciar outro.', 'You already have 2 services up. Delete one to post another.');
+    case 'full_sell':
+      return tr('Você já tem 4 vendas no ar. Apague uma para anunciar outra.', 'You already have 4 sales up. Delete one to post another.');
     case 'too_soon':
       return tr('Ainda é cedo. Avalie 15 minutos depois do pedido.', 'Too soon. Rate 15 minutes after the request.');
     case 'young':

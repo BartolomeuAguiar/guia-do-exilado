@@ -1,4 +1,5 @@
 <div class="svc">
+  <app-page-head [tabs]="tabs" [active]="state.view()" (select)="selectTab($event)" />
   <header class="head">
     <div class="intro">
       <p class="rule"><app-icon name="shield" [size]="14" /> {{ 'svc.rule' | t }}</p>

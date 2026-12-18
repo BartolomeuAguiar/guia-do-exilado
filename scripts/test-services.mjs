@@ -261,6 +261,10 @@ await test('resposta: me, pedidos e claim', () => {
 
 await test('erros: código do servidor ou pelo status, texto nos dois idiomas', () => {
   assert.equal(m.codeOf(409, { error: 'taken' }), 'taken');
+  assert.equal(m.codeOf(409, { error: 'full_service' }), 'full_service');
+  assert.equal(m.codeOf(409, { error: 'full_sell' }), 'full_sell');
+  assert.match(m.errorText('full_service'), /2 serviços/);
+  assert.match(m.errorText('full_sell'), /4 vendas/);
   assert.equal(m.codeOf(401, null), 'login');
   assert.equal(m.codeOf(429, { error: 'qualquer' }), 'limit');
   assert.equal(m.codeOf(500, '<html>'), 'server');
@@ -272,7 +276,7 @@ await test('erros: código do servidor ou pelo status, texto nos dois idiomas', 
   setLang('pt-BR');
   assert.equal(pt, 'Abra o jogo para sussurrar.');
   assert.equal(en, 'Open the game to whisper.');
-  for (const c of ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'too_soon', 'self', 'already', 'server', 'offline', 'busy', 'failed', 'cancelled']) assert.ok(m.errorText(c).length > 5, c);
+  for (const c of ['bad_input', 'login', 'banned', 'not_found', 'taken', 'limit', 'full_service', 'full_sell', 'too_soon', 'self', 'already', 'server', 'offline', 'busy', 'failed', 'cancelled']) assert.ok(m.errorText(c).length > 5, c);
 });
 
 console.log(errors ? `\n${errors} de ${checked} teste(s) falharam.` : `serviços: ${checked} testes OK`);

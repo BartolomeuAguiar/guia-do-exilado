@@ -11,7 +11,8 @@ export const ETAS: readonly ServiceEta[] = ['15m', '30m', '1h', 'deal'];
 export const VOUCH_WAIT_MS = 15 * 60 * 1000;
 export const STARS = [1, 2, 3, 4, 5] as const;
 export const WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
-export const MAX_ACTIVE = 10;
+// Listings up at the same time per person; the Worker holds the same caps.
+export const MAX_ACTIVE: Readonly<Record<ServiceKind, number>> = { service: 2, sell: 4 };
 
 // Game pictures from the GGG image server (the same ones poe.ninja shows).
 const CDN = 'https://web.poecdn.com/gen/image/';

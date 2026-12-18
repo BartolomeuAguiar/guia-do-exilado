@@ -82,10 +82,26 @@
 
   <section class="mine-head">
     <div class="sec-head">
-      <h3><app-icon name="scroll" [size]="15" /> {{ 'svc.mine' | t }} <span class="chip">{{ listings().length }}/{{ maxActive }}</span></h3>
-      <button class="btn small primary" [disabled]="listings().length >= maxActive" (click)="state.creating.set(true)"><app-icon name="plus" [size]="14" /> {{ 'svc.new' | t }}</button>
+      <h3><app-icon name="scroll" [size]="15" /> {{ 'svc.mine' | t }}</h3>
+      <button class="btn small primary" [disabled]="allFull()" (click)="state.creating.set(true)"><app-icon name="plus" [size]="14" /> {{ 'svc.new' | t }}</button>
     </div>
     <p class="muted small">{{ 'svc.mine.d' | t }}</p>
+    <div class="meters">
+      @for (m of meters(); track m.kind) {
+        <div class="meter" [class.full]="m.full">
+          <div class="m-top">
+            <span>{{ 'svc.limit.' + m.kind | t }}</span>
+            <b>{{ m.n }} <small>{{ 'svc.limit.of' | t: { max: m.max } }}</small></b>
+          </div>
+          <div class="pips" aria-hidden="true">
+            @for (on of m.pips; track $index) {
+              <i [class.f]="on"></i>
+            }
+          </div>
+          <p>{{ (m.full ? 'svc.limit.full.' + m.kind : m.left === 1 ? 'svc.limit.left1' : 'svc.limit.leftN') | t: { n: m.left } }}</p>
+        </div>
+      }
+    </div>
     @if (state.note()?.key === 'mine') {
       <p class="small" [class.bad]="state.note()!.bad" [class.good]="!state.note()!.bad">{{ state.note()!.text }}</p>
     }
