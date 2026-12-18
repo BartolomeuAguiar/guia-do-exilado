@@ -808,7 +808,7 @@ export interface ExiladoBridge {
     // The main window records its own DOM only while this holds.
     onAppView(cb: (on: boolean) => void): Unsub;
     onAppSnapshot(cb: () => void): Unsub;
-    appEvent(payload: { base: string; event: unknown }): void;
+    appEvent(payload: { base: string; event: unknown; error?: string }): void;
   };
   update: {
     get(): Promise<UpdateStatus | null>;
