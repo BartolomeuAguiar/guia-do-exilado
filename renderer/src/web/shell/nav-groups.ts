@@ -1,9 +1,9 @@
-// Top bar: four groups on the first row, the screens of the chosen group on the second.
-export type NavGroupId = 'progress' | 'items' | 'market' | 'utilities';
+// Top bar: five groups on the first row, the screens of the chosen group on the second.
+export type NavGroupId = 'progress' | 'items' | 'market' | 'utilities' | 'services';
 
 export interface NavLink {
   readonly path: string;
-  // Screens that live inside /ferramentas are picked by ?tab=.
+  // Screens that live inside /ferramentas or /servicos are picked by ?tab=.
   readonly tab?: string;
   readonly icon: string;
   readonly label: string;
@@ -16,8 +16,9 @@ export interface NavGroup {
 }
 
 const TOOLS = '/ferramentas';
-// /ferramentas with no ?tab= opens Macros.
-const TOOLS_DEFAULT_TAB = 'macros';
+const SERVICES = '/servicos';
+// The screen each tabbed page opens with no (or an unknown) ?tab=.
+const DEFAULT_TAB: Readonly<Record<string, string>> = { [TOOLS]: 'macros', [SERVICES]: 'services' };
 
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
@@ -58,6 +59,15 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { path: TOOLS, tab: 'notes', icon: 'scroll', label: 'tools.tab.notes' },
     ],
   },
+  {
+    id: 'services',
+    label: 'nav.group.services',
+    links: [
+      { path: SERVICES, tab: 'services', icon: 'users', label: 'svc.tab.services' },
+      { path: SERVICES, tab: 'market', icon: 'coins', label: 'svc.tab.market' },
+      { path: SERVICES, tab: 'mine', icon: 'scroll', label: 'svc.tab.mine' },
+    ],
+  },
 ];
 
 export interface NavMatch {
@@ -67,9 +77,10 @@ export interface NavMatch {
 
 // Finds the screen for a path like '/ferramentas' plus its ?tab=; null for screens outside the groups (Help, Settings, Castles).
 export function findNav(path: string, tab: string | null): NavMatch | null {
-  // An unknown ?tab= opens Macros in the Tools screen, so the bar must point there too.
-  const known = tab && NAV_GROUPS.some((g) => g.links.some((l) => l.path === TOOLS && l.tab === tab));
-  const wanted = path === TOOLS ? (known ? tab : TOOLS_DEFAULT_TAB) : null;
+  // An unknown ?tab= opens the page's first screen, so the bar must point there too.
+  const fallback = DEFAULT_TAB[path];
+  const known = tab && NAV_GROUPS.some((g) => g.links.some((l) => l.path === path && l.tab === tab));
+  const wanted = fallback ? (known ? tab : fallback) : null;
   for (const group of NAV_GROUPS) {
     const link = group.links.find((l) => l.path === path && (l.tab ?? null) === wanted);
     if (link) return { group, link };
