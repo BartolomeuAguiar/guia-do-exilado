@@ -1124,6 +1124,8 @@ export interface LiveListing {
   tokenExp: number;
   canTravel: boolean;
   canWhisper: boolean;
+  // The listing's item as the trade site sent it (name, properties, mods), for the hover tooltip.
+  item?: Record<string, unknown>;
 }
 
 export interface LiveState {
@@ -1175,6 +1177,8 @@ export interface ExiladoLiveApi {
   dragStart(): void;
   dragEnd(): void;
   pin(pinned: boolean): void;
+  // Item tooltip beside the card (null = mouse left the row). rowTop in page pixels.
+  tip(item: unknown, rowTop: number): void;
 }
 
 // --- slot: castles --- (faction war of the Conquerors of Wraeclast league: tab /castelos, card #/castles-card, Windows notification)
@@ -1231,6 +1235,8 @@ export interface CastlesState {
   // Castles per faction at the start of the local day (for "+3 today"); null before the first day snapshot.
   dayStart: Record<CastleFaction, number> | null;
   account: string;
+  // The league had a war in an earlier run (saved history): the tab button shows before the first answer.
+  known?: boolean;
   // Friendly error text, already in the interface language.
   error?: string;
 }
