@@ -284,6 +284,7 @@ function browserFallback(): ExiladoBridge {
         dragStart: () => {},
         dragEnd: () => {},
         pin: () => {},
+        tip: () => {},
       };
     })(),
 
