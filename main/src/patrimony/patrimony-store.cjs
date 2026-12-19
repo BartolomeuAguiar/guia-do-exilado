@@ -122,4 +122,4 @@ function withTabs(saved, off) {
   return { ...saved, v: VERSION, off: cleanTabs([...cleanTabs(off).filter((t) => tabs.has(t)), ...unseen]) };
 }
 
-module.exports = { VERSION, REFRESH_COOLDOWN_MS, readyAt, MAX_ITEMS, MAX_HISTORY, MAX_TABS, MAX_FILE_BYTES, MAX_PRICE_DIV, MAX_EX_PER_DIV, cleanSaved, cleanItem, nextSaved, withTabs };
+module.exports = { VERSION, REFRESH_COOLDOWN_MS, readyAt, MAX_ITEMS, MAX_HISTORY, MAX_TABS, MAX_FILE_BYTES, MAX_PRICE_DIV, cleanSaved, nextSaved, withTabs };

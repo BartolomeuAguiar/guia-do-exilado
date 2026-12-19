@@ -13,7 +13,7 @@ export type AttrLetters = Readonly<Record<Attr, string>>;
 
 const ATTR_TERM: Readonly<Record<Attr, string>> = { str: 'attr.strength', dex: 'attr.dexterity', int: 'attr.intelligence' };
 // Classic attribute colours; same as --attr-* in styles.scss (legends).
-export const ATTR_COLOR: Readonly<Record<Attr, string>> = { str: '#ff8a78', dex: '#8fe39c', int: '#8ab8ff' };
+const ATTR_COLOR: Readonly<Record<Attr, string>> = { str: '#ff8a78', dex: '#8fe39c', int: '#8ab8ff' };
 const PLATE = '#120e0b';
 // Screen px.
 const BADGE_PX = 6.5;

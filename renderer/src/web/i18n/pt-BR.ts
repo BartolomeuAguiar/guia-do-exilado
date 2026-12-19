@@ -1102,6 +1102,7 @@ export const PT_BR: Record<string, string> = {
   'set.gameTitle': 'Título da janela do jogo',
   'set.gameTitle.d': 'Preencha somente se os atalhos não funcionarem. Ex.: título da janela no GeForce NOW.',
   'set.gameTitle.ph': 'Automático',
+  'set.gameTitle.bad': 'Use de 4 a 100 caracteres.',
   'set.ov.size': 'Tamanho',
   'set.ov.pos': 'Posição na tela',
   'set.ov.pos.done': 'Restaurado ✓',

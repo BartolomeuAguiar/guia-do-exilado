@@ -244,7 +244,6 @@ module.exports = {
   RESERVE,
   WAIT_MS,
   SEARCHES,
-  ACCOUNT_RE,
   PatrimonyError,
   cleanText,
   cleanAccount,
@@ -255,7 +254,6 @@ module.exports = {
   priceFor,
   aggregate,
   summarize,
-  batches,
   readStash,
   pricesUsable,
 };

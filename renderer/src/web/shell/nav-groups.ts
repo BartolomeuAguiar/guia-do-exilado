@@ -1,7 +1,7 @@
 // Side menu: every screen is always visible, under its group's caption.
-export type NavGroupId = 'featured' | 'progress' | 'items' | 'market' | 'more';
+type NavGroupId = 'featured' | 'progress' | 'items' | 'market' | 'more';
 // Featured entries carry their own colour.
-export type NavTone = 'war' | 'market' | 'help';
+type NavTone = 'war' | 'market' | 'help';
 
 export interface NavLink {
   readonly path: string;
@@ -20,7 +20,7 @@ export interface NavGroup {
   readonly links: readonly NavLink[];
 }
 
-export const TOOLS = '/ferramentas';
+const TOOLS = '/ferramentas';
 const SERVICES = '/servicos';
 export const CASTLES = '/castelos';
 // The screen each tabbed page opens with no (or an unknown) ?tab=.

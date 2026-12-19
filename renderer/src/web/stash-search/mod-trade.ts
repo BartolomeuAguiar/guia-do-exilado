@@ -9,7 +9,7 @@ import type { ModKind, ModSelection } from './mod-selection';
 import { MOD_RARITIES, chosenBases, possibleLines } from './mod-search';
 import type { OverrideStat } from './mod-trade-overrides';
 
-export type ModListingStatus = 'securable' | 'available' | 'online' | 'any';
+type ModListingStatus = 'securable' | 'available' | 'online' | 'any';
 
 // neg: the site keeps the opposite wording ("reduced" as negative "increased"). types: only on these base types.
 export interface ModStat {

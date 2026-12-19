@@ -104,14 +104,14 @@ export function toViewer(s: ServiceSchedule, now: number): ViewerHours {
 }
 
 // "19h" / "19h30" in Portuguese, "19:00" in English.
-export function fmtTime(min: number, lang: string): string {
+function fmtTime(min: number, lang: string): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
   if (lang === 'en') return `${h}:${String(m).padStart(2, '0')}`;
   return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
 }
 
-export function daysText(i18n: I18n, mask: number): string {
+function daysText(i18n: I18n, mask: number): string {
   if (mask === ALL_DAYS) return i18n.t('svc.days.all');
   if (mask === WEEKDAYS) return i18n.t('svc.days.weekdays');
   if (mask === WEEKEND) return i18n.t('svc.days.weekend');

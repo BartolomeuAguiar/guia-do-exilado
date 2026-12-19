@@ -4,7 +4,7 @@ import type { FollowSourceKind, FollowStage } from '../background/models';
 // Sites whose stages come from their own planner, not from a PoB: gems and tree may be incomplete there.
 const PARTIAL_SOURCES: ReadonlySet<FollowSourceKind> = new Set(['maxroll', 'mobalytics', 'poevault']);
 // Levels behind before the pasted code counts as old.
-export const STALE_LEVELS = 3;
+const STALE_LEVELS = 3;
 
 export interface TreeNodeInfo {
   name: string;
@@ -12,7 +12,7 @@ export interface TreeNodeInfo {
   keystone?: boolean;
 }
 
-export interface SkillSupports {
+interface SkillSupports {
   skill: string;
   supports: string[];
 }
@@ -61,7 +61,7 @@ function activeOf<T extends { active: boolean }>(list: T[]): T | null {
   return list.find((x) => x.active) ?? list[0] ?? null;
 }
 
-export function isPartialSource(kind: FollowSourceKind | null | undefined): boolean {
+function isPartialSource(kind: FollowSourceKind | null | undefined): boolean {
   return !!kind && PARTIAL_SOURCES.has(kind);
 }
 

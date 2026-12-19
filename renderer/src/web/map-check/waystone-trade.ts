@@ -144,7 +144,7 @@ const SITE_WORDING: Record<string, string> = {
 const singular = (w: string): string => w.replace(/ies$/, 'y').replace(/(ss|x)es$/, '$1').replace(/([^s])s$/, '$1');
 
 // The site words numeric stats in the singular ("an additional Shrine", "for 1 second") and adds notes in brackets.
-export function looseKey(text: string): string {
+function looseKey(text: string): string {
   return text
     .toLowerCase()
     .replace(/\([^)]*\)/g, ' ')

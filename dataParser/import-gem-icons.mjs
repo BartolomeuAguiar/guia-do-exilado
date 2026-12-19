@@ -1,6 +1,7 @@
 // Usage: npm run icons:gems (two list pages, then each picture once; files already saved are skipped)
 import fs from 'node:fs';
 import path from 'node:path';
+import { downloadImage } from './lib/safe-download.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const gemDir = path.join(root, 'renderer', 'public', 'icons', 'gems');
@@ -67,7 +68,7 @@ for (const u of urls) {
   const dest = path.join(gemDir, fileOf(u));
   if (fs.existsSync(dest) && fs.statSync(dest).size >= 100) continue;
   try {
-    fs.writeFileSync(dest, Buffer.from(await (await get(u)).arrayBuffer()));
+    fs.writeFileSync(dest, await downloadImage(u, { hosts: ['poe2db.tw'], headers: { 'User-Agent': UA } }));
   } catch (e) {
     failed.push(u);
     console.log('FALHOU', e.message);

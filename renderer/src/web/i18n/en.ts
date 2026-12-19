@@ -1108,6 +1108,7 @@ export const EN: Record<string, string> = {
   'set.gameTitle': 'Game window title',
   'set.gameTitle.d': "Fill in only if hotkeys don't work. E.g. the window title in GeForce NOW.",
   'set.gameTitle.ph': 'Automatic',
+  'set.gameTitle.bad': 'Use 4 to 100 characters.',
   'set.ov.size': 'Size',
   'set.ov.pos': 'Position on screen',
   'set.ov.pos.done': 'Reset ✓',

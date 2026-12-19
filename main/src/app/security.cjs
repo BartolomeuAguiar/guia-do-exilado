@@ -68,6 +68,15 @@ const OBS_KEY = /^[A-Za-z0-9_-]{16,128}$/;
 // A network path (\\server\share) makes Windows send the player's login hash to that server.
 const isNetworkPath = (p) => /^[\\/]{2}/.test(p);
 
+// Any window whose title contains this counts as the game (hotkeys type into it): too short matches everything.
+const GAME_TITLE_MIN = 4;
+const GAME_TITLE_MAX = 100;
+function isValidGameTitle(text) {
+  if (typeof text !== 'string') return false;
+  const t = text.trim();
+  return t.length >= GAME_TITLE_MIN && t.length <= GAME_TITLE_MAX && !/[\u0000-\u001f\u007f-\u009f]/.test(t);
+}
+
 // Fields the main process acts on: a bad one falls back to the previous value; null refuses the whole config.
 function sanitizeConfig(next, prev) {
   if (!isObj(next)) return null;
@@ -78,9 +87,15 @@ function sanitizeConfig(next, prev) {
     return null;
   }
   if (size > MAX_CONFIG_BYTES) return null;
-  const out = { ...next };
-  const before = isObj(prev) ? prev : {};
+  return cleanFields({ ...next }, isObj(prev) ? prev : {});
+}
 
+// config.json from disk gets the same field rules; a file that is not an object starts empty.
+function sanitizeStoredConfig(raw) {
+  return isObj(raw) ? cleanFields({ ...raw }, {}) : {};
+}
+
+function cleanFields(out, before) {
   // Log file: only a Client.txt (the picker and the auto-detection only find those).
   if (out.log !== undefined) {
     if (!isObj(out.log)) out.log = before.log;
@@ -112,6 +127,12 @@ function sanitizeConfig(next, prev) {
       return old && !badXml(old.xmlPath) ? [{ ...p, xmlPath: old.xmlPath }] : [];
     };
     out.pob = { ...out.pob, profiles: out.pob.profiles.flatMap(keep) };
+  }
+
+  // Empty means automatic detection.
+  if (isObj(out.window) && out.window.gameTitle !== undefined && out.window.gameTitle !== '' && !isValidGameTitle(out.window.gameTitle)) {
+    const old = before.window?.gameTitle;
+    out.window = { ...out.window, gameTitle: isValidGameTitle(old) ? old : '' };
   }
   return out;
 }
@@ -164,10 +185,12 @@ function liveCookieHeader(cookies, now = Date.now()) {
 module.exports = {
   isAllowedNavigation,
   isTrustedSender,
-  MAIN_WINDOW_ONLY,
   sanitizeConfig,
+  sanitizeStoredConfig,
+  isValidGameTitle,
+  GAME_TITLE_MIN,
+  GAME_TITLE_MAX,
   stripTestEnv,
-  TEST_ENV,
   redactSecrets,
   assertLiveSocketUrl,
   liveCookieHeader,

@@ -15,7 +15,7 @@ const { JsonStore } = require('../host-files/store.cjs');
 const { LIVE_WAIT_MS } = require('./trade.cjs');
 const { LiveSearches, LiveError, parseLink, readSaved, validPrice, LEAGUE_RE, WARN_MS, MAX_SEARCHES, MAX_SAVED, RUN_MS } = require('./trade-live.cjs');
 
-const { SITE, SITE_HOST } = require('./trade-site.cjs');
+const { SITE } = require('./trade-site.cjs');
 const MAX_FOUND = 30;
 const CARD_ROWS = 3;
 // A listing with no hideout token stays on the card this long.
@@ -70,9 +70,7 @@ function saveSearches(store, searches) {
 // The same cookies and user agent the login window got from the site (Cloudflare ties its pass to them).
 async function openSocket(url) {
   // The site asked to wait (429): the socket waits too.
-  const trade = shared.trade;
-  const until = Math.max(trade?.hostBlockedUntil?.get(SITE_HOST) || 0, trade?.gates?.fetch?.blockedUntil || 0);
-  if (until > Date.now()) throw new Error('rate limited');
+  if ((shared.trade?.liveBlockedUntil() || 0) > Date.now()) throw new Error('rate limited');
   // The session only ever goes to the official live search address, with only the cookies it needs.
   const target = assertLiveSocketUrl(url);
   const ses = tradeAuth.authSession();

@@ -137,6 +137,7 @@ function registerWidgetIpc() {
     overlays.send(shared.mainWin, 'widgets:command', cmd);
   });
   ipcMain.on('widget:size', (_e, kind, height) => {
+    if (!WIDGET_KINDS.includes(kind)) return;
     const win = widgetWins[kind];
     if (!win || win.isDestroyed()) return;
     const z = kindZoom(kind);
@@ -145,6 +146,7 @@ function registerWidgetIpc() {
     win.setBounds({ x: b.x, y: b.y, width: Math.round(WIDGET_WIDTH[kind] * z), height: Math.round(widgetSize[kind] * z) });
   });
   ipcMain.on('widget:drag-start', (_e, kind) => {
+    if (!WIDGET_KINDS.includes(kind)) return;
     const win = widgetWins[kind];
     if (!win || win.isDestroyed()) return;
     if (widgetDrag[kind]) {
@@ -186,6 +188,7 @@ function registerWidgetIpc() {
     win.setBounds({ ...widgetDefaultPosition(kind), width: Math.round(WIDGET_WIDTH[kind] * z), height: Math.round(widgetSize[kind] * z) });
   });
   ipcMain.on('widget:drag-end', (_e, kind) => {
+    if (!WIDGET_KINDS.includes(kind)) return;
     if (!widgetDrag[kind]) return;
     clearInterval(widgetDrag[kind]);
     widgetDrag[kind] = null;

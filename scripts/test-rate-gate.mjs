@@ -250,6 +250,40 @@ await test('poe.ninja com watch false não fica renovando em segundo plano', asy
   assert.ok(c.prices.get('Standard:Currency').interest > 0);
 });
 
+await test('checagem de login tem limite próprio e respeita bloqueio do site', async () => {
+  Date.now = () => clock;
+  const c = Object.create(TradeClient.prototype);
+  c.hostBlockedUntil = new Map();
+  c.gates = { search: new RateGate([{ max: 5, period: 10 }]), auth: new RateGate([{ max: 3, period: 10 }]) };
+  assert.equal(c.beginAuthCheck(), true, 'livre');
+  assert.equal(c.gates.search.waitMs(), 0, 'não gasta vaga do price check');
+  fill(c.gates.auth, 2);
+  assert.equal(c.beginAuthCheck(), false, 'limite próprio');
+  clock += 11_000;
+  c.hostBlockedUntil.set('pathofexile2.com', clock + 5000);
+  assert.equal(c.beginAuthCheck(), false, 'host bloqueado');
+  clock += 6000;
+  c.gates.search.blockedUntil = clock + 5000;
+  assert.equal(c.beginAuthCheck(), false, 'busca bloqueada (429)');
+  clock += 6000;
+  assert.equal(c.beginAuthCheck(), true, 'liberado');
+  c.endAuthCheck({ status: 429, headers: new Headers({ 'retry-after': '30' }) });
+  assert.ok(c.gates.auth.blockedUntil >= clock + 30_000);
+});
+
+await test('busca ao vivo espera 429 do site, da busca e das páginas', async () => {
+  Date.now = () => clock;
+  const c = Object.create(TradeClient.prototype);
+  c.hostBlockedUntil = new Map();
+  c.gates = { search: new RateGate([{ max: 5, period: 10 }]), fetch: new RateGate([{ max: 12, period: 4 }]) };
+  assert.ok(c.liveBlockedUntil() <= clock);
+  c.gates.search.blockedUntil = clock + 9000;
+  assert.equal(c.liveBlockedUntil(), clock + 9000, 'busca');
+  c.gates.fetch.blockedUntil = clock + 12_000;
+  c.hostBlockedUntil.set('pathofexile2.com', clock + 3000);
+  assert.equal(c.liveBlockedUntil(), clock + 12_000);
+});
+
 Date.now = realNow;
 console.log(`${checked - errors}/${checked} ok`);
 if (errors) process.exit(1);

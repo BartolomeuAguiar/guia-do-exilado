@@ -95,7 +95,7 @@ export interface TreeFrame {
   hits: readonly TreeHit[];
 }
 
-export interface TreeHit {
+interface TreeHit {
   id: number;
   x: number;
   y: number;

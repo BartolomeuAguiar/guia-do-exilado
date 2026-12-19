@@ -134,6 +134,11 @@ async function canSign() {
 
 // The ignore list answers only signed in (checked 18/12/2026): 200 = signed in, 401 = not; anything else (Cloudflare 403, site down) = null, last state kept.
 async function askSite() {
+  const trade = shared.trade;
+  if (trade && !trade.beginAuthCheck()) {
+    dlog('trade login: estado adiado pelo limite do site');
+    return null;
+  }
   const ses = authSession();
   const res = await ses.fetch(`${API}/ignore`, {
     credentials: 'include',
@@ -141,6 +146,7 @@ async function askSite() {
     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     signal: AbortSignal.timeout(10_000),
   });
+  trade?.endAuthCheck(res);
   if (res.status === 401 || (res.status >= 300 && res.status < 400)) return { loggedIn: false, account: '' };
   if (res.status !== 200) {
     dlog('trade login: estado desconhecido', { status: res.status });

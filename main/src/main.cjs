@@ -207,7 +207,7 @@ app.whenReady().then(() => {
   shared.configStore = new JsonStore(dataDir, 'config', storeProblem.report);
   shared.stateStore = new JsonStore(dataDir, 'state', storeProblem.report);
   widgets.loadWidgetPositions(dataDir);
-  shared.config = shared.configStore.read() || {};
+  shared.config = security.sanitizeStoredConfig(shared.configStore.read());
   trayMenu.applyLang();
   storeProblem.ready();
   dlog('inicio', { version: app.getVersion(), focus: foregroundInfo().available });

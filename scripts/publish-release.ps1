@@ -37,6 +37,10 @@ if (Test-Path -LiteralPath $unpacked) {
 
 # The tag goes on the commit that was built: clean tree, already pushed.
 if (git status --porcelain --untracked-files=no) { throw 'Ha mudancas sem commit: o pacote nao bate com o que vai para o GitHub.' }
+# electron-builder packs new files too (main/src/**): one outside git would ship without being in the tagged commit.
+$untracked = @(git ls-files --others --exclude-standard)
+if ($LASTEXITCODE -ne 0) { throw 'Nao deu para listar os arquivos fora do git (git ls-files falhou).' }
+if ($untracked.Count) { throw ('Arquivos novos fora do git (adicione ou ignore): ' + (($untracked | Select-Object -First 10) -join ', ')) }
 git fetch -q origin main
 if ($LASTEXITCODE -ne 0) { throw 'Nao deu para buscar o main do GitHub (git fetch falhou).' }
 $head = (git rev-parse HEAD).Trim()
