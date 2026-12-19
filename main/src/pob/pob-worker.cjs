@@ -399,6 +399,7 @@ class PobWorker {
       max_price_type: opts.maxPriceType ?? undefined,
       max_level: opts.maxLevel ?? undefined,
       sockets: opts.sockets ?? undefined,
+      only_unique: opts.onlyUnique === true,
       min_weight: opts.minWeight ?? undefined,
       required_mods: Array.isArray(opts.requiredMods) ? opts.requiredMods : [],
       blocked_mods: Array.isArray(opts.blockedMods) ? opts.blockedMods : [],

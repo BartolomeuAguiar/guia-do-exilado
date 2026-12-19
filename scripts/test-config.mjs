@@ -247,6 +247,27 @@ for (const [label, stored] of [
   same(c2.hud.scale, 1, 'v16: escala que não é número vira 100%');
 }
 
+// v22: "show optionals" became the guide style.
+for (const [label, guide, want] of [
+  ['opcionais desligados', { showOptionals: false, autoAdvance: false }, 'rush'],
+  ['opcionais ligados', { showOptionals: true, autoAdvance: true }, 'complete'],
+  ['sem a opção', { autoAdvance: true }, 'complete'],
+  ['valor estranho', { showOptionals: 'não' }, 'complete'],
+]) {
+  const { cfg, error } = await load({ version: 21, ui: { lang: 'pt-BR' }, guide, regex: { seeded: true, saved: [] } });
+  ok(!error, `v22 ${label}: não quebra`);
+  same(cfg.guide.style, want, `v22 ${label}: estilo ${want}`);
+  ok(!('showOptionals' in cfg.guide), `v22 ${label}: showOptionals sai da config`);
+  same(cfg.guide.autoAdvance, guide.autoAdvance ?? true, `v22 ${label}: avançar sozinho mantido`);
+}
+{
+  const { cfg } = await load({ version: 1, guide: { showOptionals: false } });
+  same(cfg.guide.style, 'rush', 'v1 → v22: opcionais desligados viram Rush');
+  same(DEFAULTS.guide.style, 'complete', 'defaults: estilo do guia Completo');
+  const again = await load({ ...cfg, guide: { ...cfg.guide, showOptionals: true } });
+  same(again.cfg.guide.style, 'rush', 'v22: config já migrada não é migrada de novo');
+}
+
 // Missing sections / missing hotkeys.
 {
   const { cfg, error } = await load({ version: 18, ui: { lang: 'en' }, regex: { seeded: true, saved: [] } });

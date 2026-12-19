@@ -11,14 +11,14 @@ const SEED_STRINGS: SavedString[] = [
 ];
 
 /** Config format version; goes up when a default changes and needs migration. */
-const CONFIG_VERSION = 21;
+const CONFIG_VERSION = 22;
 
 export const APP_SCALE_DEFAULT = 1;
 
 const DEFAULT_CONFIG: AppConfig = {
   version: CONFIG_VERSION,
   log: { file: null, character: '' },
-  guide: { showOptionals: true, autoAdvance: true },
+  guide: { style: 'complete', autoAdvance: true },
   timer: { enabled: true, autoStart: true },
   hud: { enabled: true, locked: true, onlyWithGame: true, opacity: 0.94, showTimers: true, hideOutsideCampaign: true, scale: 1, sizes: { hud: 1, alarm: 1, note: 1, price: 1, compare: 1, layouts: 1, gems: 1, tree: 1, stash: 1, runes: 1, follow: 1, notice: 1, live: 1, castles: 1 }, layout: 'panel' },
   hotkeys: { prev: '', next: '', pause: '', toggleHud: 'Alt+H', guideHold: 'Escape', openGuide: '', omnikey: 'Capslock', hideout: 'F5', macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D', pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T', stashPrices: 'F7', runeshape: 'F9', followBuild: 'Alt+B', liveSearch: 'F8', gemSetPrev: 'Q', gemSetNext: 'E', treePrev: 'Q', treeNext: 'E', treeZoomIn: '=', treeZoomOut: '-', treeUp: 'Up', treeDown: 'Down', treeLeft: 'Left', treeRight: 'Right' },
@@ -313,6 +313,12 @@ export class ConfigService {
     if ((cfg.version ?? 1) < 21) {
       // v21: putting the clipboard back after a price check starts off, as an explicit choice.
       cfg = { ...cfg, version: 21, price: { ...cfg.price, restoreClipboard: cfg.price.restoreClipboard === true } };
+      await bridge.config.set(cfg);
+    }
+    if ((cfg.version ?? 1) < 22) {
+      // v22: "show optionals" became a guide style; off = Rush, on or missing = Complete.
+      const { showOptionals, ...guide } = cfg.guide as AppConfig['guide'] & { showOptionals?: unknown };
+      cfg = { ...cfg, version: 22, guide: { ...guide, style: showOptionals === false ? 'rush' : 'complete' } };
       await bridge.config.set(cfg);
     }
     if (!cfg.regex.seeded) {

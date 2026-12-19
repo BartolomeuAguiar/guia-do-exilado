@@ -40,6 +40,8 @@ export interface SavedModSel {
 
 export type MotionLevel = 'full' | 'lite' | 'off';
 export type UiLang = 'pt-BR' | 'en';
+// Which campaign optionals show: all, the gem/permanent-bonus ones, or only permanent bonuses.
+export type GuideStyle = 'complete' | 'basic' | 'rush';
 export type GameNamesMode = 'en' | 'pt';
 
 export interface ChatMacro {
@@ -180,7 +182,7 @@ export interface CharacterConfig {
 export interface AppConfig {
   version?: number;
   log: { file: string | null; character: string };
-  guide: { showOptionals: boolean; autoAdvance: boolean };
+  guide: { style: GuideStyle; autoAdvance: boolean };
   timer: {
     enabled: boolean;
     autoStart: boolean;

@@ -38,6 +38,7 @@
     "test:clip-restore": "node --no-warnings scripts/test-clipboard-restore.mjs",
     "test:verdict": "node --no-warnings scripts/test-pob-verdict.mjs",
     "test:card-tiers": "node --no-warnings scripts/test-card-tiers.mjs",
+    "test:unique-search": "node --no-warnings scripts/test-unique-search.mjs",
     "test:lootfilter": "node --no-warnings scripts/test-lootfilter.mjs",
     "test:author-filters": "node --no-warnings scripts/test-author-filters.mjs",
     "test:tree": "node --no-warnings scripts/test-tree-geometry.mjs",

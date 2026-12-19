@@ -288,6 +288,8 @@ export interface Pob2TreeNode {
   orbitIndex: number;
   connections: { id: number; orbit: number }[];
   name: string;
+  // Description lines as in tree.json (English).
+  stats?: string[];
   notable?: boolean;
   keystone?: boolean;
   jewel?: boolean;
@@ -526,6 +528,8 @@ export interface PobTraderSearchOpts {
   maxPriceType?: string | null;
   maxLevel?: number | null;
   sockets?: number | null;
+  // Searches only copies of the unique in the slot (ignored when the slot item isn't unique).
+  onlyUnique?: boolean;
   minWeight?: number | null;
   requiredMods?: PobTraderModConstraint[];
   blockedMods?: PobTraderModConstraint[];

@@ -170,6 +170,9 @@
           <div class="checks">
             <label class="check"><input type="checkbox" [ngModel]="includeCorrupted()" (ngModelChange)="includeCorrupted.set($event)" /> {{ 'pob.up.o.corrupted' | t }}</label>
             <label class="check"><input type="checkbox" [ngModel]="includeMirrored()" (ngModelChange)="includeMirrored.set($event)" /> {{ 'pob.up.o.mirrored' | t }}</label>
+            @if (slotUnique()) {
+              <label class="check" [title]="itemName(slotUnique())"><input type="checkbox" [ngModel]="onlyUnique()" (ngModelChange)="onlyUnique.set($event)" /> {{ 'pob.up.o.onlyUnique' | t }}</label>
+            }
           </div>
         </div>
 

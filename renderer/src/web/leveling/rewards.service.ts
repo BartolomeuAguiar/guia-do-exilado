@@ -142,9 +142,9 @@ export class RewardsService {
   }
 
   // The step's own area plus side areas only reachable through its optionals (Mud Burrow).
-  leagueLinesOf(step: FlatStep): { text: string; reward: RewardItem[] }[] {
+  leagueLinesOf(step: FlatStep, optionals: GuideOptional[] = step.optionals ?? []): { text: string; reward: RewardItem[] }[] {
     const own = this.leagueOf(step.area);
-    const side = (step.optionals ?? []).flatMap((o) => {
+    const side = optionals.flatMap((o) => {
       const area = typeof o === 'string' ? undefined : o.area;
       const info = area && area !== step.area ? this.leagueOf(area) : undefined;
       return info ? [{ ...info, text: `${info.text} (${this.data.areaName(area)})` }] : [];

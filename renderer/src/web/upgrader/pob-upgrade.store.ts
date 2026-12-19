@@ -1,5 +1,5 @@
 // Lives while the app is open, so switching sub-tabs or tabs keeps the last search, its filters and the result.
-import { Injectable, effect, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, linkedSignal, signal } from '@angular/core';
 import {
   bridge,
   type PobTraderMetaData,
@@ -59,6 +59,11 @@ export class PobUpgradeStore {
   readonly minSockets = signal<number | null>(null);
   readonly includeCorrupted = signal(true);
   readonly includeMirrored = signal(false);
+  // Off again whenever the slot or the build changes.
+  readonly onlyUnique = linkedSignal({
+    source: () => `${this.pob.activeProfile()?.id ?? ''}|${this.selectedSlot()}|${this.selectedNodeId() ?? ''}`,
+    computation: () => false,
+  });
   // Listings are measured as sold, with their own runes and anoint, like the in-game card.
   readonly augmentBehaviour = signal<Behaviour>('Keep');
   readonly anointBehaviour = signal<Behaviour>('Keep');
