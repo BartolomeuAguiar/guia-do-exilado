@@ -52,6 +52,7 @@ export const routes: Routes = [
       { path: 'minha-build', loadComponent: () => import('./my-build/my-build.component').then((m) => m.MyBuildComponent) },
       { path: 'meu-personagem', loadComponent: () => import('./my-character/my-character.component').then((m) => m.MyCharacterComponent) },
       { path: 'economia', loadComponent: () => import('./economy/economy.component').then((m) => m.EconomyComponent) },
+      { path: 'patrimonio', loadComponent: () => import('./patrimony/patrimony.component').then((m) => m.PatrimonyComponent) },
       { path: 'filtro', loadComponent: () => import('./lootfilter/lootfilter.component').then((m) => m.LootfilterComponent) },
       { path: 'upgrader', loadComponent: () => import('./upgrader/pob-builds.component').then((m) => m.PobBuildsComponent) },
       { path: 'craft', redirectTo: () => inject(Router).parseUrl('/ferramentas?tab=craft') },

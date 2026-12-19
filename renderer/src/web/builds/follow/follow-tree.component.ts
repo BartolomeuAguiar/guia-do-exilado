@@ -37,7 +37,7 @@ const DEMO_VERSION = 'demo';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="bx-h">
-      <h3>{{ 'follow.tree.title' | t: { stage: title() } }}</h3>
+      <h3>{{ 'follow.tree.title' | t }}</h3>
       <span>{{ (total() === 1 ? 'follow.tree.total.one' : 'follow.tree.total') | t: { n: total() } }}</span>
     </div>
     @if (state().kind === 'ready') {
@@ -54,7 +54,7 @@ const DEMO_VERSION = 'demo';
         (pointerleave)="hideTip()"
         (dblclick)="onDouble($event)"
       >
-        <canvas #cv [attr.aria-label]="'follow.tree.title' | t: { stage: title() }" role="img"></canvas>
+        <canvas #cv [attr.aria-label]="'follow.tree.title' | t" role="img"></canvas>
         @if (ascLabel()) {
           <button
             type="button"
@@ -140,7 +140,6 @@ export class FollowTreeComponent {
   private readonly data = inject(DataService);
   readonly tree = input.required<FollowTree>();
   readonly prevTree = input<FollowTree | null>(null);
-  readonly title = input('');
 
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
   private readonly cv = viewChild<ElementRef<HTMLCanvasElement>>('cv');

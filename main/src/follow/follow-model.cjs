@@ -84,6 +84,10 @@ function treeSets(t) {
   return out;
 }
 
+// Item and gem art the source gives (poe.ninja): only GGG's image host, same as the window CSP.
+const RE_GAME_ICON = /^https:\/\/web\.poecdn\.com\/[^\s"'<>()\\]{1,400}$/;
+const gameIcon = (v) => (typeof v === 'string' && RE_GAME_ICON.test(v) ? v : '');
+
 function makeStage(fields) {
   const hints = levelHints(fields.title);
   const sourceLevel = validLevel(fields.level);
@@ -122,4 +126,4 @@ function makeBuild(fields) {
   };
 }
 
-Object.assign(exports, { FOLLOW_FORMAT, fold, cleanTitle, levelHints, slotOf, SLOT_ORDER, treeSets, makeStage, makeBuild });
+Object.assign(exports, { FOLLOW_FORMAT, fold, cleanTitle, levelHints, slotOf, SLOT_ORDER, treeSets, gameIcon, makeStage, makeBuild });

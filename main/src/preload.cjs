@@ -200,6 +200,8 @@ contextBridge.exposeInMainWorld('exilado', {
     addLink: (url, name) => ipcRenderer.invoke('live:add-link', String(url ?? ''), String(name ?? '')),
     addQuery: (league, query, name, maxPrice) => ipcRenderer.invoke('live:add-query', String(league ?? ''), query, String(name ?? ''), maxPrice),
     renew: (id) => ipcRenderer.invoke('live:renew', String(id ?? '')),
+    start: (id) => ipcRenderer.invoke('live:start', String(id ?? '')),
+    startAll: () => ipcRenderer.invoke('live:start-all'),
     remove: (id) => ipcRenderer.invoke('live:remove', String(id ?? '')),
     clearFound: () => ipcRenderer.invoke('live:clear-found'),
     travel: (key) => ipcRenderer.invoke('live:travel', String(key ?? '')),
@@ -246,6 +248,15 @@ contextBridge.exposeInMainWorld('exilado', {
     request: (serviceId, mode, qty) => ipcRenderer.invoke('services:request', Number(serviceId), mode === 'copy' ? 'copy' : 'whisper', qty == null ? null : Number(qty)),
     requests: () => ipcRenderer.invoke('services:requests'),
     vouch: (requestId, stars, text) => ipcRenderer.invoke('services:vouch', Number(requestId), Number(stars), String(text ?? '')),
+  },
+
+  // --- slot: patrimony ---
+  patrimony: {
+    state: () => ipcRenderer.invoke('patrimony:state'),
+    refresh: () => ipcRenderer.invoke('patrimony:refresh'),
+    cancel: () => ipcRenderer.send('patrimony:cancel'),
+    setTabs: (off) => ipcRenderer.invoke('patrimony:set-tabs', Array.isArray(off) ? off.slice(0, 300).map((t) => String(t ?? '').slice(0, 40)) : []),
+    onProgress: on('patrimony:progress'),
   },
 
   lootfilter: {

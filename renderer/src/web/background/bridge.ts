@@ -1,5 +1,5 @@
 // Access to window.exilado, with a fallback for running in a plain browser. Types: ipc/types.ts.
-import type { ExiladoBridge } from '../../../../ipc/types';
+import type { ExiladoBridge, PatrimonyProgress } from '../../../../ipc/types';
 import type { AppConfig } from './models';
 import type { FollowBuild } from '../../../../ipc/models';
 import { demoFollowBuild } from '../builds/follow/follow-demo';
@@ -7,6 +7,7 @@ import { demoLiveCard, demoLiveState } from '../live-search/live-demo';
 import { demoCastlesCard, demoCastlesState } from '../castles/castles-demo';
 import { demoAuthorFilters } from '../lootfilter/lootfilter-author-demo';
 import { demoMe, demoRequests, demoServices } from '../services/services-demo';
+import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimony-demo';
 
 export type * from '../../../../ipc/types';
 
@@ -265,7 +266,7 @@ function browserFallback(): ExiladoBridge {
     // Browser test: #/ferramentas?tab=live&demo=1 and #/live-card?demo=1 (add &panel=1 for the list) use sample data (live-demo.ts).
     live: ((): ExiladoBridge['live'] => {
       const demo = () => /[?&]demo=1/.test(location.hash);
-      const empty = { searches: [], found: [], max: 10, runMs: 60 * 60 * 1000, warnMs: 2 * 60 * 1000 };
+      const empty = { searches: [], found: [], max: 10, maxSaved: 30, runMs: 60 * 60 * 1000, warnMs: 2 * 60 * 1000 };
       const state = async () => ({ ok: true as const, data: demo() ? demoLiveState() : empty });
       const fail = async () => ({ ok: false as const, error: appOnly() });
       return {
@@ -273,6 +274,8 @@ function browserFallback(): ExiladoBridge {
         addLink: fail,
         addQuery: fail,
         renew: state,
+        start: fail,
+        startAll: fail,
         remove: state,
         clearFound: state,
         travel: fail,
@@ -344,6 +347,57 @@ function browserFallback(): ExiladoBridge {
         request: fail,
         requests,
         vouch: requests,
+      };
+    })(),
+
+    // --- slot: patrimony ---
+    // Browser test: #/patrimonio?demo=1 (Update simulates a reading, then locks for 30 min; &reading=1 opens in the middle of one, &lock=1 locked).
+    patrimony: ((): ExiladoBridge['patrimony'] => {
+      const demo = () => /[?&]demo=1/.test(location.hash);
+      const listeners = new Set<(p: PatrimonyProgress) => void>();
+      const none = { account: '', league: '', reading: false, progress: null, saved: null, readyAt: 0 };
+      const COOLDOWN_MS = 30 * 60 * 1000;
+      let off: string[] | null = null;
+      let lockAt = 0;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let finish: ((cancelled: boolean) => void) | null = null;
+      const state = () => {
+        if (!demo()) return none;
+        if (!lockAt && /[?&]lock=1/.test(location.hash)) lockAt = Date.now() - 18 * 60 * 1000;
+        const readyAt = lockAt && lockAt + COOLDOWN_MS > Date.now() ? lockAt + COOLDOWN_MS : 0;
+        const s = demoPatrimonyState(/[?&]reading=1/.test(location.hash) && !off && !lockAt, readyAt, /[?&]first=1/.test(location.hash));
+        return s.saved && off ? { ...s, saved: { ...s.saved, off } } : s;
+      };
+      return {
+        state: async () => state(),
+        refresh: () =>
+          new Promise((resolve) => {
+            if (!demo()) return resolve({ ok: false, code: 'offline', error: appOnly(), data: none });
+            const left = state().readyAt - Date.now();
+            if (left > 0) return resolve({ ok: false, code: 'cooldown', error: 'cooldown', retry: Math.ceil(left / 1000), data: state() });
+            let step = 0;
+            finish = (cancelled) => {
+              if (timer) clearTimeout(timer);
+              finish = null;
+              if (!cancelled) lockAt = Date.now();
+              resolve(cancelled ? { ok: false, code: 'cancelled', error: 'cancelled', data: state() } : { ok: true, data: state() });
+            };
+            const tick = () => {
+              if (step > 12) return finish?.(false);
+              listeners.forEach((cb) => cb(demoPatrimonyProgress(step++)));
+              timer = setTimeout(tick, 450);
+            };
+            tick();
+          }),
+        cancel: () => finish?.(true),
+        setTabs: async (list) => {
+          off = [...list];
+          return state();
+        },
+        onProgress: (cb) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
       };
     })(),
 

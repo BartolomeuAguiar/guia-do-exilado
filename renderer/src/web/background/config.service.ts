@@ -333,15 +333,16 @@ export class ConfigService {
     bridge.config.onChanged((c) => this.config.set(withDefaults(c)));
   }
 
-  update(fn: (c: AppConfig) => AppConfig): void {
+  // Resolves once the main process has the new config (most callers do not wait).
+  update(fn: (c: AppConfig) => AppConfig): Promise<boolean> {
     const prev = this.config();
     let next = fn(structuredClone(prev));
     if (next.ui?.lang && next.ui.lang !== prev.ui?.lang) next = translateDefaults(next, next.ui.lang);
     this.config.set(next);
-    void bridge.config.set(next);
+    return bridge.config.set(next);
   }
 
-  patch<K extends Exclude<keyof AppConfig, 'version'>>(section: K, values: Partial<AppConfig[K]>): void {
-    this.update((c) => ({ ...c, [section]: { ...c[section], ...values } }));
+  patch<K extends Exclude<keyof AppConfig, 'version'>>(section: K, values: Partial<AppConfig[K]>): Promise<boolean> {
+    return this.update((c) => ({ ...c, [section]: { ...c[section], ...values } }));
   }
 }

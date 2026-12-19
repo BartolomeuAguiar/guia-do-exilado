@@ -890,6 +890,9 @@ export interface ExiladoBridge {
   // --- slot: services ---
   services: ExiladoServicesApi;
 
+  // --- slot: patrimony ---
+  patrimony: ExiladoPatrimonyApi;
+
   lootfilter: ExiladoLootfilterApi;
   pobTrader: ExiladoPobTraderApi;
   price: ExiladoPriceApi;
@@ -1112,8 +1115,9 @@ export interface ExiladoRunesApi {
 
 // --- slot: live --- (live search: Ferramentas › Busca ao vivo, the price check button and the card #/live-card)
 export type LiveStatus = 'connecting' | 'live' | 'retrying' | 'paused';
-// time = the 30 min ended, game = the game closed, login = trade login missing or refused, failed = the site kept closing the connection.
-export type LivePauseReason = '' | 'time' | 'game' | 'login' | 'failed';
+// time = the hour ended, game = the game closed, login = trade login missing or refused, failed = the site kept closing the connection,
+// saved = read back from disk at start-up (off until the player turns it on).
+export type LivePauseReason = '' | 'time' | 'game' | 'login' | 'failed' | 'saved';
 export type LiveCurrency = 'exalted' | 'divine' | 'chaos';
 
 export interface LiveSearchInfo {
@@ -1154,9 +1158,13 @@ export interface LiveListing {
 export interface LiveState {
   searches: LiveSearchInfo[];
   found: LiveListing[];
+  // max = turned on at the same time; maxSaved = kept on the list, on or off.
   max: number;
+  maxSaved: number;
   runMs: number;
   warnMs: number;
+  // The saved searches could not be written to disk (they still run this session).
+  saveFailed?: boolean;
 }
 
 export interface LiveWarning {
@@ -1185,6 +1193,9 @@ export interface ExiladoLiveApi {
   // query = the price check search with the maximum price already in it.
   addQuery(league: string, query: unknown, name: string, maxPrice: { amount: number; currency: LiveCurrency }): Promise<PriceReply<LiveState>>;
   renew(id: string): Promise<PriceReply<LiveState>>;
+  // Turns on a saved search that is off (start) or as many as fit (startAll).
+  start(id: string): Promise<PriceReply<LiveState>>;
+  startAll(): Promise<PriceReply<LiveState>>;
   remove(id: string): Promise<PriceReply<LiveState>>;
   clearFound(): Promise<PriceReply<LiveState>>;
   travel(key: string): Promise<PriceReply<{ success: boolean }>>;
@@ -1445,4 +1456,72 @@ export interface ExiladoServicesApi {
   request(serviceId: number, mode: 'whisper' | 'copy', qty?: number): Promise<ServicesReply<ServiceRequestResult>>;
   requests(): Promise<ServicesReply<ServiceRequest[]>>;
   vouch(requestId: number, stars: number, text: string): Promise<ServicesReply<ServiceRequest[]>>;
+}
+
+// --- slot: patrimony --- (tab /patrimonio: value of the player's public stash tabs, read only on the Update click)
+export interface PatrimonyItem {
+  name: string;
+  base: string;
+  // web.poecdn.com only ('' when the site sent none).
+  icon: string;
+  qty: number;
+  // Divine per unit, kept from the reading; null = no price found.
+  price: number | null;
+  tab: string;
+  // poe.ninja page the price came from ('Currency', 'Essences'...), 'unique', or '' with no price.
+  kind: string;
+  unique: boolean;
+}
+
+export interface PatrimonySaved {
+  league: string;
+  account: string;
+  at: number;
+  pricesAt: number;
+  // Exalted per Divine at the reading (0 = unknown).
+  exPerDiv: number;
+  // Items the reading could not reach (request cap or the 100-per-search limit).
+  unread: number;
+  capped: boolean;
+  // Set when the reading stopped early on a site error; what was read is kept, with no chart point.
+  partial: { code: 'wait' | 'login' | 'blocked' | 'error'; retry: number } | null;
+  items: PatrimonyItem[];
+  // Unchecked tabs (left out of the value).
+  off: string[];
+  // One point per update, oldest first (value of the checked tabs in Divine).
+  history: { at: number; div: number }[];
+}
+
+export interface PatrimonyProgress {
+  // 'done' = the reading ended (ok or not): read state() again.
+  stage: 'prices' | 'search' | 'fetch' | 'done';
+  // Search step: 'currency' | 'fragment' | 'unique' | 'all'.
+  cat: string;
+  step: number;
+  steps: number;
+  items: number;
+  itemsTotal: number;
+  etaS: number;
+}
+
+export interface PatrimonyState {
+  account: string;
+  league: string;
+  reading: boolean;
+  progress: PatrimonyProgress | null;
+  saved: PatrimonySaved | null;
+  // When Update may be clicked again (0 = now): one reading every 30 min.
+  readyAt: number;
+}
+
+export type PatrimonyErrorCode = 'account' | 'busy' | 'cooldown' | 'cancelled' | 'wait' | 'login' | 'blocked' | 'error' | 'offline' | 'prices';
+export type PatrimonyResult = { ok: true; data: PatrimonyState } | { ok: false; code: PatrimonyErrorCode; error: string; retry?: number; data: PatrimonyState };
+
+export interface ExiladoPatrimonyApi {
+  state(): Promise<PatrimonyState>;
+  // Only on the player's click: never runs on its own.
+  refresh(): Promise<PatrimonyResult>;
+  cancel(): void;
+  setTabs(off: string[]): Promise<PatrimonyState>;
+  onProgress(cb: (p: PatrimonyProgress) => void): Unsub;
 }

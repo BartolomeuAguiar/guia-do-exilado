@@ -88,6 +88,8 @@ export interface FollowGem {
   level: number | null;
   // Game id ("Metadata/Items/Gems/SkillGemIceShot") when the source has it.
   gameId: string;
+  // Gem art the source gives (poe.ninja, web.poecdn.com); the app's own art otherwise.
+  icon?: string;
 }
 
 export interface FollowGroup {
@@ -106,6 +108,8 @@ export interface FollowItem {
   // The first implicitCount lines are implicits.
   mods: string[];
   implicitCount: number;
+  // Item art the source gives (poe.ninja, web.poecdn.com); the app's own art otherwise.
+  icon?: string;
 }
 
 export interface FollowTree {

@@ -36,6 +36,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { path: '/ajuda', icon: 'help', label: 'nav.help', tone: 'help' },
       { path: CASTLES, icon: 'castle', label: 'nav.castles', tone: 'war' },
       { path: SERVICES, tab: 'services', alsoTabs: ['market', 'mine', 'history'], icon: 'scale', label: 'nav.group.services', tone: 'market' },
+      { path: '/patrimonio', icon: 'bag', label: 'nav.patrimony', tone: 'market' },
     ],
   },
   {

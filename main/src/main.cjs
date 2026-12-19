@@ -75,6 +75,9 @@ const castlesIpc = require('./castles/castles-ipc.cjs');
 // --- slot: services ---
 const servicesIpc = require('./services/services-ipc.cjs');
 
+// --- slot: patrimony ---
+const patrimonyIpc = require('./patrimony/patrimony-ipc.cjs');
+
 // Test-only switches that loosen the focus and clipboard checks never apply to a release build.
 if (app.isPackaged) security.stripTestEnv(process.env);
 
@@ -151,6 +154,9 @@ function registerIpc() {
 
   // --- slot: services ---
   servicesIpc.registerServicesIpc();
+
+  // --- slot: patrimony ---
+  patrimonyIpc.registerPatrimonyIpc();
 }
 
 app.on('second-instance', () => mainWindow.showMain());
