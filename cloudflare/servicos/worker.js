@@ -1167,7 +1167,10 @@ async function verifyDiscord(env, headers, raw) {
 
 const MSG = {
   bad_input: ['Algum campo está inválido. Confira e tente de novo.', 'Some field is invalid. Check it and try again.'],
-  login: ['Ligue sua conta primeiro com /ligar.', 'Link your account first with /ligar.'],
+  login: [
+    'Você ainda não entrou no Guia do Exilado. Abra o app, vá em Serviços e clique em Entrar com o Discord (ou use /ligar aqui).',
+    'You have not signed in to Guia do Exilado yet. Open the app, go to Services and click Sign in with Discord (or use /ligar here).',
+  ],
   banned: ['Sua conta está bloqueada aqui.', 'Your account is blocked here.'],
   not_found: ['Não encontrei isso.', 'I could not find that.'],
   taken: ['Esse personagem já está ligado a outra pessoa.', 'That character is already linked to someone else.'],
@@ -1176,7 +1179,10 @@ const MSG = {
   full_sell: ['Você já tem 4 vendas no ar. Apague uma para anunciar outra.', 'You already have 4 sales up. Delete one to post another.'],
   too_soon: ['Ainda é cedo: espere 15 minutos depois do pedido.', 'Too soon: wait 15 minutes after the request.'],
   young: ['Sua conta do Discord é muito nova para avaliar.', 'Your Discord account is too new to rate.'],
-  not_verified: ['Esse personagem ainda não foi conferido. Abra um ticket para a equipe conferir.', 'This character is not verified yet. Open a ticket so the team can verify it.'],
+  not_verified: [
+    'Esse personagem ainda não foi conferido. Abra um ticket na sala # 🛡️ | suporte para a equipe conferir.',
+    'This character is not verified yet. Open a ticket in the # 🛡️ | suporte channel so the team can verify it.',
+  ],
   self: ['Isso não vale para você mesmo.', 'You cannot do that to yourself.'],
   already: ['Isso já foi feito.', 'That was already done.'],
   server: ['Algo deu errado. Tente de novo.', 'Something went wrong. Try again.'],
@@ -1363,13 +1369,32 @@ const COMMAND_HANDLERS = {
     const { o } = readOptions(data);
     const target = String(o.usuario || '');
     if (!RE.snowflake.test(target)) fail('bad_input');
-    const link = await linkByName(c, o.personagem, null);
+    let link;
+    try {
+      link = await linkByName(c, o.personagem, null);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== 'not_found') throw err;
+      const name = md(String(o.personagem));
+      return ephemeral(
+        tr(who, [
+          `**${name}** ainda não está cadastrado no app. A pessoa precisa entrar com o Discord no app e cadastrar o personagem em Meus personagens. Depois, use /conferir de novo.`,
+          `**${name}** is not registered in the app yet. The person needs to sign in with Discord in the app and add the character in My characters. Then use /conferir again.`,
+        ]),
+      );
+    }
     // Someone else holding the name without proof: approving this check hands the character to the target.
     let claim = null;
     if (link.discord_id !== target) {
       if (link.verified_at != null) fail('taken');
       const user = await c.env.DB.prepare('SELECT status FROM users WHERE discord_id = ?').bind(target).first();
-      if (!user) fail('login');
+      // MSG.login talks to the caller; here the staff member needs to hear about the target.
+      if (!user)
+        return ephemeral(
+          tr(who, [
+            `<@${target}> ainda não entrou no app com o Discord. Peça para entrar em Serviços e depois use /conferir de novo.`,
+            `<@${target}> has not signed in to the app with Discord yet. Ask them to sign in under Services, then use /conferir again.`,
+          ]),
+        );
       if (user.status !== 'ok') fail('banned');
       claim = { id: target, account: field(o.conta, RE.account) };
     }
@@ -1392,7 +1417,8 @@ const COMMAND_HANDLERS = {
     // Ready to paste in the game chat; without a staff character only the code goes.
     const line = mine ? `@${mine.character} GDE ${code}` : `GDE ${code}`;
     const to = mine ? ` (<@${who.id}>)` : ` para <@${who.id}>`;
-    const text = `<@${target}>, entre no jogo com **${ch}**, copie a linha abaixo e cole no chat${to}. Vale por 30 minutos.\n\`\`\`\n${line}\n\`\`\``;
+    // Public in the ticket, so Portuguese for everyone, like the button.
+    const text = `<@${target}>, falta pouco:\n1. Entre no jogo com **${ch}**.\n2. Copie a linha abaixo e cole no chat do jogo${to}.\n3. Avise aqui quando mandar.\nA linha vale por 30 minutos.\n\`\`\`\n${line}\n\`\`\``;
     return publicReply(text, {
       allowed_mentions: { parse: [], users: [target] },
       components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Aprovar', custom_id: `approve:${code}` }] }],
@@ -1550,12 +1576,18 @@ async function approveButton(c, who, customId) {
         .first(),
     ', v.claimant_id, v.account',
   );
-  if (!row) return ephemeral('Esse código venceu. Use /conferir de novo.');
+  if (!row) return ephemeral(tr(who, ['Esse código venceu. Use /conferir de novo.', 'This code expired. Use /conferir again.']));
   let owner = row.discord_id;
   if (row.claimant_id && row.claimant_id !== row.discord_id) {
-    if (row.verified_at != null) return ephemeral('Esse personagem já foi conferido para outra pessoa.');
+    if (row.verified_at != null) return ephemeral(tr(who, ['Esse personagem já foi conferido para outra pessoa.', 'That character was already verified for someone else.']));
     owner = await evictTo(c, row, who.id, m[1]);
-    if (!owner) return ephemeral('Não deu para passar o personagem (limite de personagens, conta bloqueada ou já mudou). Use /conferir de novo.');
+    if (!owner)
+      return ephemeral(
+        tr(who, [
+          'Não deu para passar o personagem (limite de personagens, conta bloqueada ou já mudou). Use /conferir de novo.',
+          'Could not move the character (character limit, blocked account or it already changed). Use /conferir again.',
+        ]),
+      );
   } else {
     await DB.batch([
       DB.prepare('UPDATE links SET verified_at = ?, verified_by = ? WHERE id = ?').bind(c.now, who.id, row.link_id),
@@ -1567,8 +1599,8 @@ async function approveButton(c, who, customId) {
   return {
     type: 7,
     data: {
-      content: `**${ch}** de <@${owner}> conferido por <@${who.id}>.`,
-      allowed_mentions: { parse: [] },
+      content: `**${ch}** de <@${owner}> foi conferido por <@${who.id}>. <@${owner}>, abra o app em Serviços e clique em Atualizar para liberar seus anúncios.`,
+      allowed_mentions: { parse: [], users: [owner] },
       components: [],
     },
   };

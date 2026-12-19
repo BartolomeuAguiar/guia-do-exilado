@@ -30,9 +30,11 @@
         <div class="grow">
           <b>{{ l.character }}</b> <span class="badge off" [title]="'svc.unverified.d' | t">{{ 'svc.unverified' | t }}</span>
           <ol class="steps small">
-            <li>{{ 'svc.verify.s1' | t }} <span class="dc-room">{{ 'svc.verify.room' | t }}</span>{{ 'svc.verify.s1End' | t }}</li>
-            <li>{{ 'svc.verify.s2' | t }} <b>{{ l.character }}</b>.</li>
-            <li>{{ 'svc.verify.s3' | t }}</li>
+            <li>{{ 'svc.verify.s1' | t }}</li>
+            <li>{{ 'svc.verify.s2' | t }}</li>
+            <li>{{ 'svc.verify.s3' | t }} <span class="dc-room">{{ 'svc.verify.room' | t }}</span> {{ 'svc.verify.s3End' | t }}</li>
+            <li>{{ 'svc.verify.s4' | t }}</li>
+            <li>{{ 'svc.verify.s5' | t }}</li>
           </ol>
         </div>
         @if (me()!.verifyUrl) {
@@ -62,7 +64,7 @@
           <p class="bad small">{{ state.note()!.text }}</p>
         }
       } @empty {
-        <p class="empty">{{ 'svc.links.empty' | t }}</p>
+        <p class="empty">{{ 'svc.links.empty' | t }}<br />{{ 'svc.links.emptyHint' | t }}</p>
       }
       @if (!full()) {
         <div class="form">

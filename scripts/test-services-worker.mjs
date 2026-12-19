@@ -997,7 +997,12 @@ await test('discord: /conferir só equipe; botão aprovar marca conferido e dá 
   assert.deepEqual([button.custom_id, button.label], [`approve:${code}`, 'Aprovar']);
   const en = await interact(slash(users.staff, 'conferir', args, { roles: [STAFF_ROLE], locale: 'en-US' }));
   assert.equal(en.data.data.components[0].components[0].label, 'Aprovar', 'Portuguese for everyone');
-  assert.match(en.data.data.content, /entre no jogo/);
+  assert.match(en.data.data.content, /^<@\d+>, falta pouco:\n1\. Entre no jogo com \*\*.+\*\*\.\n2\. Copie a linha abaixo e cole no chat do jogo.+\.\n3\. Avise aqui quando mandar\.\nA linha vale por 30 minutos\.\n```/);
+  const unknown = await interact(slash(users.staff, 'conferir', [o('usuario', users.ana.id, 6), o('personagem', 'Ninguem_Aqui')], { roles: [STAFF_ROLE] }));
+  assert.equal(unknown.data.data.flags, 64, 'only staff sees it');
+  assert.match(unknown.data.data.content, /^\*\*Ninguem\\_Aqui\*\* ainda não está cadastrado no app\. .+Meus personagens\. Depois, use \/conferir de novo\.$/);
+  const unknownEn = await interact(slash(users.staff, 'conferir', [o('usuario', users.ana.id, 6), o('personagem', 'Ninguem_Aqui')], { roles: [STAFF_ROLE], locale: 'en-US' }));
+  assert.match(unknownEn.data.data.content, /is not registered in the app yet\. .+My characters\. Then use \/conferir again\.$/);
 
   const click = (u, roles) => interact({ type: 3, id: '3', token: 't', locale: 'pt-BR', member: { user: { id: u.id }, roles }, data: { custom_id: `approve:${code}`, component_type: 2 } });
   const nonStaff = await click(users.bruno, []);
@@ -1006,6 +1011,8 @@ await test('discord: /conferir só equipe; botão aprovar marca conferido e dá 
   const ok = await click(users.staff, [STAFF_ROLE]);
   assert.equal(ok.data.type, 7);
   assert.deepEqual(ok.data.data.components, []);
+  assert.match(ok.data.data.content, new RegExp(`foi conferido por <@${users.staff.id}>\\. <@${users.ana.id}>, abra o app em Serviços e clique em Atualizar`));
+  assert.deepEqual(ok.data.data.allowed_mentions, { parse: [], users: [users.ana.id] }, 'pings the owner only');
   const link = DB.raw.prepare('SELECT verified_at, verified_by FROM links WHERE id = ?').get(anaLink.id);
   assert.deepEqual({ ...link }, { verified_at: clock, verified_by: users.staff.id });
   assert.equal(discordCalls(/members\/100000000000000001\/roles\/700000000000000002$/, 'PUT').length, 1);
