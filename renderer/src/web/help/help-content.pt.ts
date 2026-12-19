@@ -276,7 +276,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Meu personagem' },
       {
         t: 'p',
-        text: 'Para comparar com o que você está usando de verdade, importe seu personagem no Path of Building 2, copie o código e cole em **Meu personagem**. O Upgrader passa a usar ele; cole de novo sempre que o personagem mudar. Sem ele, vale a build da aba **Minha build**.',
+        text: 'Para comparar com o que você está usando de verdade, importe seu personagem no Path of Building 2, copie o código e cole em **Meu personagem**. O Upgrader passa a usar ele; cole de novo sempre que o personagem mudar. Sem ele, vale a **Build do guia**.',
       },
       { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },
@@ -399,7 +399,7 @@ export const HELP_PT: HelpSection[] = [
     icon: 'book',
     title: 'Guias e Builds',
     short: 'Guias, builds e a sua build.',
-    intro: 'Na aba Guias você encontra textos curtos para ler dentro do app, na aba Builds, uma biblioteca de builds de criadores de conteúdo, e na aba Minha build, a sua build.',
+    intro: 'Na aba Guias você encontra textos curtos para ler dentro do app, na aba Builds, uma biblioteca de builds de criadores de conteúdo, e na aba Build do guia, a build que você segue.',
     blocks: [
       { t: 'h', text: 'Guias' },
       {
@@ -414,14 +414,14 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Seguir uma build' },
       {
         t: 'p',
-        text: 'Clique em **Seguir** numa build da biblioteca ou cole um código do Path of Building ou um link (pobb.in, poe.ninja, Maxroll, Mobalytics) na aba **Minha build**. O app separa a build nas etapas do criador e mostra as gemas, os itens, a árvore e as notas de cada uma. No jogo, [[hk:followBuild]] mostra a etapa do seu nível. Build de um personagem do poe.ninja tem o botão **Atualizar**: quando a build mudar lá, um clique traz a versão nova.',
+        text: 'Clique em **Seguir** numa build da biblioteca ou cole um código do Path of Building ou um link (pobb.in, poe.ninja, Maxroll, Mobalytics) na aba **Build do guia**. O app separa a build nas etapas do criador e mostra as gemas, os itens, a árvore e as notas de cada uma. No jogo, [[hk:followBuild]] mostra a etapa do seu nível. Build de um personagem do poe.ninja tem o botão **Atualizar**: quando a build mudar lá, um clique traz a versão nova.',
       },
       {
         t: 'tip',
         text: '**Uma build só:** a sua build é a mesma do Upgrader, das gemas e da árvore ([[hk:passiveTree]]). Se ela não tiver Path of Building (Maxroll e a maioria do Mobalytics), o Upgrader fica sem build.',
       },
       { t: 'goto', label: 'Abrir os Guias', route: '/guias' },
-      { t: 'goto', label: 'Abrir Minha build', route: '/minha-build' },
+      { t: 'goto', label: 'Abrir Build do guia', route: '/minha-build' },
     ],
   },
   {

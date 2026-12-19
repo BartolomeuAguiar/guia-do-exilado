@@ -277,7 +277,7 @@ function activeBuild() {
 function followBuildData() {
   const build = activeBuild();
   if (!build) {
-    return { ok: false, code: 'NO_BUILD', error: tr('Você ainda não escolheu a sua build. Escolha uma na aba Minha build.', 'You have not picked your build yet. Pick one in the My build tab.') };
+    return { ok: false, code: 'NO_BUILD', error: tr('Você ainda não escolheu a sua build. Escolha uma na aba Build do guia.', 'You have not picked your build yet. Pick one in the Guide build tab.') };
   }
   const current = require('../windowing/follow-window.cjs').publishedStage();
   const name = (n) => tr(`Etapa ${n}`, `Stage ${n}`);

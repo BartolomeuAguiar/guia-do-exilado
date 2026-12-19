@@ -276,7 +276,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'My character' },
       {
         t: 'p',
-        text: 'To compare with what you really use, import your character in Path of Building 2, copy the code and paste it in **My character**. The Upgrader then uses it; paste again whenever your character changes. Without it, the **My build** build is used.',
+        text: 'To compare with what you really use, import your character in Path of Building 2, copy the code and paste it in **My character**. The Upgrader then uses it; paste again whenever your character changes. Without it, the **Guide build** is used.',
       },
       { t: 'tip', text: '**Tip:** the **My character** screen also shows what is missing to reach the current stage of the build you follow. In the Upgrader top bar you choose whether to rate the item for **Map** or **Boss**.' },
       { t: 'goto', label: 'Open the Upgrader', route: '/upgrader' },
@@ -399,7 +399,7 @@ export const HELP_EN: HelpSection[] = [
     icon: 'book',
     title: 'Guides and Builds',
     short: 'Guides, builds and your build.',
-    intro: 'In the Guides tab you find short texts to read inside the app, in the Builds tab, a library of builds from content creators, and in the My build tab, your build.',
+    intro: 'In the Guides tab you find short texts to read inside the app, in the Builds tab, a library of builds from content creators, and in the Guide build tab, the build you follow.',
     blocks: [
       { t: 'h', text: 'Guides' },
       {
@@ -414,14 +414,14 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Follow a build' },
       {
         t: 'p',
-        text: 'Click **Follow** on a library build, or paste a Path of Building code or a link (pobb.in, poe.ninja, Maxroll, Mobalytics) in the **My build** tab. The app splits the build into the stages the creator set and shows the gems, items, tree and notes of each one. In game, [[hk:followBuild]] shows the stage of your level. A build from a poe.ninja character has an **Update** button: when the build changes there, one click brings the new version.',
+        text: 'Click **Follow** on a library build, or paste a Path of Building code or a link (pobb.in, poe.ninja, Maxroll, Mobalytics) in the **Guide build** tab. The app splits the build into the stages the creator set and shows the gems, items, tree and notes of each one. In game, [[hk:followBuild]] shows the stage of your level. A build from a poe.ninja character has an **Update** button: when the build changes there, one click brings the new version.',
       },
       {
         t: 'tip',
         text: '**One build:** your build is the same one the Upgrader, the gems and the tree ([[hk:passiveTree]]) use. If it has no Path of Building (Maxroll and most of Mobalytics), the Upgrader has no build.',
       },
       { t: 'goto', label: 'Open the Guides', route: '/guias' },
-      { t: 'goto', label: 'Open My build', route: '/minha-build' },
+      { t: 'goto', label: 'Open Guide build', route: '/minha-build' },
     ],
   },
   {
