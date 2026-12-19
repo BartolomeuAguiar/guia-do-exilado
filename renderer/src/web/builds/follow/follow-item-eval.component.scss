@@ -318,3 +318,208 @@
     color: #ffd2cb;
   }
 }
+
+.ev-mode {
+  display: inline-flex;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(10, 9, 8, 0.55);
+}
+
+.m-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  cursor: pointer;
+
+  &.on {
+    background: rgba(201, 138, 82, 0.25);
+    color: var(--title);
+  }
+}
+
+.vd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.char-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &.cv-big-upgrade,
+  &.cv-upgrade {
+    border-left-color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 9%, rgba(10, 9, 8, 0.6));
+    .vd-pill {
+      color: #d6ffe6;
+      background: color-mix(in srgb, var(--ok) 25%, transparent);
+      border-color: color-mix(in srgb, var(--ok) 58%, transparent);
+    }
+  }
+  &.cv-sidegrade {
+    border-left-color: var(--copper-2);
+    .vd-pill {
+      color: var(--title);
+      background: rgba(201, 138, 82, 0.2);
+      border-color: rgba(201, 138, 82, 0.5);
+    }
+  }
+  &.cv-downgrade {
+    border-left-color: #f0a04b;
+    background: rgba(240, 160, 75, 0.08);
+    .vd-pill {
+      color: #ffe0b2;
+      background: rgba(240, 160, 75, 0.22);
+      border-color: rgba(240, 160, 75, 0.5);
+    }
+  }
+  &.cv-breaks-char {
+    border-left-color: #e5533d;
+    background: rgba(229, 83, 61, 0.12);
+    .vd-pill {
+      color: #ffd2cb;
+      background: rgba(229, 83, 61, 0.3);
+      border-color: rgba(229, 83, 61, 0.65);
+    }
+  }
+}
+
+.dps-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+
+  &.up {
+    color: #bbf7d0;
+    background: rgba(34, 197, 94, 0.2);
+  }
+  &.down {
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.22);
+  }
+}
+
+.cv-warns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cv-warn {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: var(--fs-xs);
+
+  &.sev-critical {
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    color: #fecaca;
+    font-weight: 600;
+  }
+  &.sev-warn {
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.42);
+    color: #fde68a;
+  }
+}
+
+.cv-reasons {
+  margin: 0;
+  padding-left: 16px;
+  font-size: var(--fs-xs);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cv-res-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 6px;
+}
+
+.cv-res-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+
+  &.rs-cap-broken {
+    border-color: rgba(239, 68, 68, 0.65);
+    background: rgba(239, 68, 68, 0.14);
+  }
+  &.rs-cap-reached {
+    border-color: rgba(74, 222, 128, 0.55);
+    background: rgba(74, 222, 128, 0.11);
+  }
+  &.rs-below-cap-up {
+    border-color: rgba(74, 222, 128, 0.3);
+  }
+  &.rs-below-cap-down {
+    border-color: rgba(245, 158, 11, 0.45);
+  }
+}
+
+.cr-lbl {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cr-vals {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.cr-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+
+  &.bad { color: #fca5a5; }
+  &.ok { color: #86efac; }
+  &.mut { color: var(--muted); }
+}
+
+.cv-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ct-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-2);
+
+  b { color: var(--text); }
+  small.up { color: #86efac; margin-left: 2px; }
+  small.down { color: #fca5a5; margin-left: 2px; }
+}

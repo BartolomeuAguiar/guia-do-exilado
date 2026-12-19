@@ -150,6 +150,51 @@ export interface FollowPobLink {
   edited?: boolean;
 }
 
+// Player's actual character ("Meu Char"), stored separately from the followed guide build (userData/follow/character.json).
+export type CharacterSourceKind = 'ninja' | 'ggg' | 'pob' | 'manual';
+
+export interface CharacterItemRequirements {
+  level?: number;
+  str?: number;
+  dex?: number;
+  int?: number;
+}
+
+export interface CharacterItem extends FollowItem {
+  // Original copied/exported item text when available (for exact PoB2/parser re-evaluation).
+  raw?: string;
+  itemLevel?: number;
+  corrupted?: boolean;
+  requirements?: CharacterItemRequirements;
+}
+
+export interface MyCharacterProfile {
+  format: 1;
+  name: string;
+  accountName?: string;
+  league?: string;
+  className: string;
+  ascendancy: string;
+  level: number;
+  source: { kind: CharacterSourceKind; url?: string };
+  importedAt: number;
+  // Elemental resistance penalty applied to total gear resistances (0 to -60).
+  resPenalty: number;
+  items: CharacterItem[];
+  groups: FollowGroup[];
+  tree: FollowTree | null;
+  // Saved PoB2 XML file for this character (userData/pob-builds/my-character.xml) when source carries PoB data.
+  pobXmlPath?: string | null;
+}
+
+export interface GggCharacterEntry {
+  name: string;
+  class: string;
+  ascendancy?: string;
+  league: string;
+  level: number;
+}
+
 export interface PobConfig {
   enabled: boolean;
   pobPath: string;

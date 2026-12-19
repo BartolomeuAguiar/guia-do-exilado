@@ -56,6 +56,8 @@
 
   <div class="layout">
     <div class="main">
+      <app-follow-character (testItem)="onTestCharItem($event)" />
+
       @if (b.stages.length > 1) {
         <app-follow-stages
           [stages]="b.stages"
@@ -143,8 +145,10 @@
                       <app-follow-item-eval
                         [stage]="s"
                         [build]="b"
+                        [character]="charSvc.character()"
                         [dataset]="auditDataset()"
-                        [preferredSlot]="pickedItem()?.slot ?? null"
+                        [preferredSlot]="evalPreferredSlot()"
+                        [preferBaseline]="evalPreferBaseline()"
                         [incoming]="incomingEval()"
                       />
                     }
@@ -184,16 +188,37 @@
   </div>
 } @else {
   <div class="layout empty">
-    <section class="hero">
-      <span class="eyebrow">{{ 'follow.empty.eyebrow' | t }}</span>
-      <h2>{{ 'follow.empty.title' | t }}</h2>
-      <p>{{ 'follow.empty.text' | t }}</p>
-      <app-follow-import [big]="true" />
-      <div class="or">
-        <span>{{ 'follow.empty.or' | t }}</span>
-        <button type="button" class="btn small" (click)="openLibrary.emit()"><app-icon name="library" [size]="16" /> {{ 'follow.empty.library' | t }}</button>
-      </div>
-    </section>
+    <div class="main">
+      <app-follow-character (testItem)="onTestCharItem($event)" />
+      @if (toolTab() === 'eval' && charSvc.character(); as ch) {
+        <section class="item-tools">
+          <div class="it-tabs">
+            <button type="button" class="it-tab on">
+              <app-icon name="paste" [size]="14" />
+              <span>{{ 'follow.eval.tab' | t }}</span>
+            </button>
+            <button type="button" class="it-close" [attr.aria-label]="'follow.close' | t" (click)="closeItemTools()">×</button>
+          </div>
+          <app-follow-item-eval
+            [character]="ch"
+            [dataset]="auditDataset()"
+            [preferredSlot]="evalPreferredSlot()"
+            [preferBaseline]="'char'"
+            [incoming]="incomingEval()"
+          />
+        </section>
+      }
+      <section class="hero">
+        <span class="eyebrow">{{ 'follow.empty.eyebrow' | t }}</span>
+        <h2>{{ 'follow.empty.title' | t }}</h2>
+        <p>{{ 'follow.empty.text' | t }}</p>
+        <app-follow-import [big]="true" />
+        <div class="or">
+          <span>{{ 'follow.empty.or' | t }}</span>
+          <button type="button" class="btn small" (click)="openLibrary.emit()"><app-icon name="library" [size]="16" /> {{ 'follow.empty.library' | t }}</button>
+        </div>
+      </section>
+    </div>
     <aside class="side">
       <app-follow-howto />
     </aside>

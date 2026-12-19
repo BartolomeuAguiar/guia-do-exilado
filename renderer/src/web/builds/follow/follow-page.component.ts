@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, viewChild } from '@angular/core';
-import type { FollowItem } from '../../../../../ipc/models';
+import type { FollowItem, FollowSlot } from '../../../../../ipc/models';
 import { DataService } from '../../background/data.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
@@ -7,6 +7,8 @@ import { BuildsService } from '../builds.service';
 import { FollowAuditComponent } from './follow-audit.component';
 import { FollowAuditData } from './follow-audit.service';
 import { auditFollowStage } from './follow-audit';
+import { FollowCharacterComponent } from './follow-character.component';
+import { FollowCharacterService } from './follow-character.service';
 import { FollowDollComponent } from './follow-doll.component';
 import { FollowGemsComponent } from './follow-gems.component';
 import { FollowHowtoComponent } from './follow-howto.component';
@@ -24,7 +26,7 @@ const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/cha
 
 @Component({
   selector: 'app-follow-page',
-  imports: [TPipe, IconComponent, FollowStagesComponent, FollowAuditComponent, FollowGemsComponent, FollowDollComponent, FollowItemMarketComponent, FollowItemEvalComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, FollowHowtoComponent],
+  imports: [TPipe, IconComponent, FollowStagesComponent, FollowAuditComponent, FollowCharacterComponent, FollowGemsComponent, FollowDollComponent, FollowItemMarketComponent, FollowItemEvalComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, FollowHowtoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-page.component.html',
   styleUrl: './follow-page.component.scss',
@@ -32,6 +34,7 @@ const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/cha
 export class FollowPageComponent {
   protected readonly follow = inject(FollowService);
   protected readonly store = inject(FollowImportStore);
+  protected readonly charSvc = inject(FollowCharacterService);
   private readonly auditData = inject(FollowAuditData);
   private readonly library = inject(BuildsService);
   private readonly data = inject(DataService);
@@ -43,8 +46,12 @@ export class FollowPageComponent {
   protected readonly previewSanitized = signal(false);
   protected readonly toolTab = signal<'market' | 'eval' | null>(null);
   protected readonly pickedItem = signal<FollowItem | null>(null);
+  protected readonly charEvalSlot = signal<FollowSlot | null>(null);
+  protected readonly evalPreferBaseline = signal<'char' | 'guide' | null>(null);
   protected readonly incomingEval = signal<{ raw: string; at: number } | null>(null);
   protected readonly auditDataset = this.auditData.dataset;
+
+  protected readonly evalPreferredSlot = computed(() => this.charEvalSlot() ?? this.pickedItem()?.slot ?? null);
 
   // Shared with Alt+B and Alt+T: the level's stage, or the one picked here or with Q/E on the card.
   protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
@@ -77,6 +84,7 @@ export class FollowPageComponent {
       this.stage();
       this.previewSanitized.set(false);
       this.pickedItem.set(null);
+      this.charEvalSlot.set(null);
       this.toolTab.set(null);
     });
   }
@@ -86,15 +94,25 @@ export class FollowPageComponent {
       this.closeItemTools();
       return;
     }
+    this.charEvalSlot.set(null);
     this.pickedItem.set(item);
     this.toolTab.set('market');
   }
 
   protected onOpenEval(): void {
+    this.charEvalSlot.set(null);
+    this.evalPreferBaseline.set(this.charSvc.character() ? 'char' : 'guide');
+    this.toolTab.set('eval');
+  }
+
+  protected onTestCharItem(ev: { slot: FollowSlot | null }): void {
+    this.charEvalSlot.set(ev.slot);
+    this.evalPreferBaseline.set('char');
     this.toolTab.set('eval');
   }
 
   protected onEvaluateOffer(raw: string): void {
+    this.evalPreferBaseline.set(this.charSvc.character() ? 'char' : 'guide');
     this.incomingEval.set({ raw, at: Date.now() });
     this.toolTab.set('eval');
   }
@@ -102,6 +120,7 @@ export class FollowPageComponent {
   protected closeItemTools(): void {
     this.toolTab.set(null);
     this.pickedItem.set(null);
+    this.charEvalSlot.set(null);
   }
 
   protected readonly art = computed(() => {

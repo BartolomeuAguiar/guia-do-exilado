@@ -188,6 +188,20 @@ contextBridge.exposeInMainWorld('exilado', {
     onNotice: on('follow:notice'),
     noticeSize: (w, h) => ipcRenderer.send('follow:notice-size', w, h),
   },
+  character: {
+    get: () => ipcRenderer.invoke('char:get'),
+    listGgg: (accountName) => ipcRenderer.invoke('char:list-ggg', accountName == null ? '' : String(accountName)),
+    importGgg: (opts) => ipcRenderer.invoke('char:import-ggg', opts && typeof opts === 'object' ? opts : {}),
+    importNinja: (opts) => ipcRenderer.invoke('char:import-ninja', opts && typeof opts === 'object' ? opts : {}),
+    importInput: (input) => ipcRenderer.invoke('char:import-input', String(input ?? '')),
+    importXmlFile: () => ipcRenderer.invoke('char:import-xml-file'),
+    refresh: () => ipcRenderer.invoke('char:refresh'),
+    setSlot: (slot, item) => ipcRenderer.invoke('char:set-slot', String(slot ?? ''), item ?? null),
+    setMeta: (patch) => ipcRenderer.invoke('char:set-meta', patch && typeof patch === 'object' ? patch : {}),
+    evaluatePob: (itemText) => ipcRenderer.invoke('char:evaluate-pob', String(itemText ?? '')),
+    clear: () => ipcRenderer.invoke('char:clear'),
+    onChanged: on('char:changed'),
+  },
 
   // --- slot: live ---
   live: {

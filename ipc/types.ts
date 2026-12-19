@@ -1,10 +1,14 @@
 import type {
   AppConfig,
+  CharacterItem,
   EnvInfo,
   FollowBuild,
+  FollowSlot,
+  GggCharacterEntry,
   HudSnapshot,
   LayoutArea,
   LogEvent,
+  MyCharacterProfile,
   PersistedState,
   PobBuildMeta,
   PobContext,
@@ -839,6 +843,7 @@ export interface ExiladoBridge {
 
   // --- slot: follow ---
   follow: ExiladoFollowApi;
+  character: ExiladoCharacterApi;
 
   // --- slot: live ---
   live: ExiladoLiveApi;
@@ -1040,6 +1045,30 @@ export interface ExiladoFollowApi {
   // #/notice
   onNotice(cb: (notice: FollowNotice) => void): Unsub;
   noticeSize(width: number, height: number): void;
+}
+
+export type CharacterErrorCode =
+  | FollowErrorCode
+  | 'auth-required'
+  | 'profile-private'
+  | 'rate-limited'
+  | 'busy'
+  | 'error';
+export type CharacterReply<T> = { ok: true; data: T } | { ok: false; code: CharacterErrorCode; error: string };
+
+export interface ExiladoCharacterApi {
+  get(): Promise<MyCharacterProfile | null>;
+  listGgg(accountName?: string): Promise<CharacterReply<GggCharacterEntry[]>>;
+  importGgg(opts: { character: string; accountName?: string; league?: string }): Promise<CharacterReply<MyCharacterProfile>>;
+  importNinja(opts: { account: string; league: string; character: string }): Promise<CharacterReply<MyCharacterProfile>>;
+  importInput(input: string): Promise<CharacterReply<MyCharacterProfile>>;
+  importXmlFile(): Promise<CharacterReply<MyCharacterProfile | null>>;
+  refresh(): Promise<CharacterReply<MyCharacterProfile>>;
+  setSlot(slot: FollowSlot, item: CharacterItem | null): Promise<CharacterReply<MyCharacterProfile>>;
+  setMeta(patch: { name?: string; level?: number; resPenalty?: number; className?: string; ascendancy?: string }): Promise<CharacterReply<MyCharacterProfile>>;
+  evaluatePob(itemText: string): Promise<PobReply<PobEvaluateData>>;
+  clear(): Promise<boolean>;
+  onChanged(cb: (char: MyCharacterProfile | null) => void): Unsub;
 }
 
 // --- slot: runes --- (runeshape rewards price panel, #/runes)

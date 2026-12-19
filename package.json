@@ -48,6 +48,7 @@
     "test:follow-import": "node --no-warnings scripts/test-follow-import.mjs",
     "test:follow-audit": "node --no-warnings scripts/test-follow-audit.mjs",
     "test:follow-item-tools": "node --no-warnings scripts/test-follow-item-tools.mjs",
+    "test:character-eval": "node --no-warnings scripts/test-character-eval.mjs",
     "test:worker": "node --no-warnings scripts/test-pob-worker.mjs",
     "test:obs": "node --no-warnings scripts/test-obs-server.mjs",
     "test:runes": "node --no-warnings scripts/test-runes.mjs",

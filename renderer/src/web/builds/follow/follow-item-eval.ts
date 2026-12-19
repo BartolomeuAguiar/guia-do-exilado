@@ -544,8 +544,13 @@ export function evaluatePastedItem(
   const currentItem = stage?.items.find((it) => it.slot === slot) ?? null;
 
   const pastedStats = extractItemStats(parsed, arch);
-  const currentParsed = currentItem ? parseItem(followItemToRawText(currentItem)) : null;
-  if (currentParsed && currentItem) currentParsed.itemClass = inferFollowItemClass(currentItem);
+  const currentRaw = currentItem
+    ? ((currentItem as FollowItem & { raw?: string }).raw || followItemToRawText(currentItem))
+    : '';
+  const currentParsed = currentRaw ? parseItem(currentRaw) : null;
+  if (currentParsed && currentItem && !currentParsed.itemClass) {
+    currentParsed.itemClass = inferFollowItemClass(currentItem);
+  }
   const currentStats = currentParsed ? extractItemStats(currentParsed, arch) : emptyStats();
 
   // Compute deltas for every non-zero stat

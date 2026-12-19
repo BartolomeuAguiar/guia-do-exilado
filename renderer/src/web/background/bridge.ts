@@ -1,7 +1,7 @@
 // Access to window.exilado, with a fallback for running in a plain browser. Types: ipc/types.ts.
 import type { ExiladoBridge } from '../../../../ipc/types';
 import type { AppConfig } from './models';
-import type { FollowBuild } from '../../../../ipc/models';
+import type { CharacterItem, FollowBuild, MyCharacterProfile } from '../../../../ipc/models';
 import { demoFollowBuild } from '../builds/follow/follow-demo';
 import { demoLiveCard, demoLiveState } from '../live-search/live-demo';
 import { demoCastlesCard, demoCastlesState } from '../castles/castles-demo';
@@ -251,6 +251,81 @@ function browserFallback(): ExiladoBridge {
         resetPosition: () => {},
         onNotice: () => () => {},
         noticeSize: () => {},
+      };
+    })(),
+    character: ((): ExiladoBridge['character'] => {
+      const KEY = 'gde-my-character';
+      let char: MyCharacterProfile | null = read<MyCharacterProfile>(KEY);
+      const listeners = new Set<(c: MyCharacterProfile | null) => void>();
+      const emit = (next: MyCharacterProfile | null) => {
+        char = next;
+        if (next) write(KEY, next);
+        else localStorage.removeItem(KEY);
+        for (const cb of listeners) cb(next);
+      };
+      return {
+        get: async () => char,
+        listGgg: async () => ({ ok: false as const, code: 'unsupported' as const, error: appOnly() }),
+        importGgg: async () => ({ ok: false as const, code: 'unsupported' as const, error: appOnly() }),
+        importNinja: async () => ({ ok: false as const, code: 'unsupported' as const, error: appOnly() }),
+        importInput: async () => ({ ok: false as const, code: 'unsupported' as const, error: appOnly() }),
+        importXmlFile: async () => ({ ok: false as const, code: 'unsupported' as const, error: appOnly() }),
+        refresh: async () => ({ ok: false as const, code: 'unsupported' as const, error: appOnly() }),
+        setSlot: async (slot, item) => {
+          const base: MyCharacterProfile = char ?? {
+            format: 1,
+            name: 'Meu Char',
+            className: '',
+            ascendancy: '',
+            level: 80,
+            source: { kind: 'manual' },
+            importedAt: Date.now(),
+            resPenalty: -60,
+            items: [],
+            groups: [],
+            tree: null,
+          };
+          const rest = base.items.filter((it) => it.slot !== slot);
+          const nextItems: CharacterItem[] = item ? [...rest, { ...item, slot }] : rest;
+          const next: MyCharacterProfile = { ...base, items: nextItems, importedAt: Date.now() };
+          emit(next);
+          return { ok: true as const, data: next };
+        },
+        setMeta: async (patch) => {
+          const base: MyCharacterProfile = char ?? {
+            format: 1,
+            name: 'Meu Char',
+            className: '',
+            ascendancy: '',
+            level: 80,
+            source: { kind: 'manual' },
+            importedAt: Date.now(),
+            resPenalty: -60,
+            items: [],
+            groups: [],
+            tree: null,
+          };
+          const next: MyCharacterProfile = {
+            ...base,
+            ...(patch.name !== undefined ? { name: patch.name } : {}),
+            ...(patch.level !== undefined ? { level: patch.level } : {}),
+            ...(patch.resPenalty !== undefined ? { resPenalty: patch.resPenalty } : {}),
+            ...(patch.className !== undefined ? { className: patch.className } : {}),
+            ...(patch.ascendancy !== undefined ? { ascendancy: patch.ascendancy } : {}),
+            importedAt: Date.now(),
+          };
+          emit(next);
+          return { ok: true as const, data: next };
+        },
+        evaluatePob: async () => ({ ok: false as const, error: appOnly(), code: 'APP_ONLY' }),
+        clear: async () => {
+          emit(null);
+          return true;
+        },
+        onChanged: (cb) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
       };
     })(),
 
