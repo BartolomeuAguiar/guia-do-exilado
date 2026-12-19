@@ -543,7 +543,7 @@ function getTreeGraph(tree: AuditTreeData): TreeGraphCache {
   return built;
 }
 
-interface BuildArchetype {
+export interface BuildArchetype {
   elem: ElemKind;
   isAttack: boolean;
   isSpell: boolean;
@@ -1650,5 +1650,61 @@ export function auditFollowStage(
     sanitizedGroups,
     sanitizedStage,
     treeRoute,
+  };
+}
+
+/** Detects the primary damage/defense/scaling archetype of a FollowStage for equipment & passive evaluation. */
+export function detectStageArchetype(
+  stage: FollowStage | null,
+  build: FollowBuild | null,
+  dataset: AuditDataset | null,
+): BuildArchetype {
+  const clsL = (build?.className || '').toLowerCase();
+  const defPref: BuildArchetype['defPref'] =
+    clsL === 'sorceress' || clsL === 'witch' ? 'es' : clsL === 'warrior' ? 'ar' : 'ev_es';
+  if (!stage) {
+    return {
+      elem: 'physical',
+      isAttack: false,
+      isSpell: false,
+      isBow: false,
+      isProjectile: false,
+      isMelee: false,
+      isMinion: false,
+      isArea: false,
+      isCrit: false,
+      defPref,
+    };
+  }
+  const enabled = (stage.groups || [])
+    .filter((g) => g.enabled !== false && (g.gems || []).length > 0)
+    .map((g) => ({
+      actives: (g.gems || []).filter((x) => !x.support),
+      supports: (g.gems || []).filter((x) => x.support),
+    }))
+    .filter((e) => e.actives.length > 0);
+  const main = enabled.sort((a, b) => b.supports.length - a.supports.length)[0];
+  const mainName = main?.actives[0]?.name || '';
+  const mainSk = mainName ? lookupSkill(mainName, dataset) : null;
+  const mainTags = new Set(mainSk?.tags ?? []);
+  const elem = skillElement(mainSk, mainName);
+  const isAttack = mainTags.has('Attack') || /\b(shot|arrow|snipe|strike|slam|sunder|grenade|bolt|burst|galvanic|tempest|whirling|spear|lacerate)\b/i.test(mainName);
+  const isSpell = !isAttack && (mainTags.has('Spell') || /\b(spark|arc|comet|fireball|ball lightning|frostbolt|ice nova|essence drain|contagion|detonate)\b/i.test(mainName));
+  const isCrit =
+    /\bcrit/i.test(build?.name || '') ||
+    enabled.some((e) => e.supports.some((s) => /supercritical|find weakness|critical|ambush|inevitable critical/i.test(s.name))) ||
+    (stage.items || []).some((it) => (it.mods || []).some((m) => /critical hit chance|critical damage bonus/i.test(m)));
+
+  return {
+    elem,
+    isAttack,
+    isSpell,
+    isBow: mainTags.has('Bow') || /\b(shot|arrow|snipe|barrage|salvo)\b/i.test(mainName),
+    isProjectile: mainTags.has('Projectile') || mainTags.has('Bow'),
+    isMelee: mainTags.has('Melee') || mainTags.has('Slam'),
+    isMinion: mainTags.has('Minion') || mainTags.has('CreatesMinion'),
+    isArea: mainTags.has('Area'),
+    isCrit,
+    defPref,
   };
 }

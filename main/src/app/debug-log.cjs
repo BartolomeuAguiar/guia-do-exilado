@@ -21,6 +21,8 @@ function scrubPersonal(line) {
   return redactSecrets(out);
 }
 
+const DEV_CONSOLE_DIAG = /^(inicio|foco|atalho|jogo como administrador|jogo não encontrado|ipc recusado|overlay:|.+: janela não|.+: erro)/i;
+
 function dlog(...args) {
   try {
     if (!debugFile) debugFile = path.join(app.getPath('userData'), 'debug.log');
@@ -30,7 +32,11 @@ function dlog(...args) {
       if (fs.existsSync(debugFile) && fs.statSync(debugFile).size > 512 * 1024) fs.renameSync(debugFile, debugFile + '.old');
     }
     const line = args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
-    fs.appendFileSync(debugFile, new Date().toISOString() + ' ' + scrubPersonal(line) + '\n');
+    const safe = scrubPersonal(line);
+    fs.appendFileSync(debugFile, new Date().toISOString() + ' ' + safe + '\n');
+    if (process.env.ELECTRON_DEV_URL && DEV_CONSOLE_DIAG.test(String(args[0] || ''))) {
+      console.log('[dev-diag]', safe);
+    }
   } catch {
     /* ignore */
   }

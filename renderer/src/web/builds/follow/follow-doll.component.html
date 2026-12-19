@@ -1,8 +1,14 @@
 <div class="bx-h">
   <h3>{{ 'follow.items.title' | t: { stage: title() } }}</h3>
-  @if (newCount()) {
-    <span>{{ (newCount() === 1 ? 'follow.items.new.one' : 'follow.items.new') | t: { n: newCount() } }}</span>
-  }
+  <div class="bx-acts">
+    @if (newCount()) {
+      <span>{{ (newCount() === 1 ? 'follow.items.new.one' : 'follow.items.new') | t: { n: newCount() } }}</span>
+    }
+    <button type="button" class="eval-btn" (click)="openEval.emit()">
+      <app-icon name="paste" [size]="13" />
+      <span>{{ 'follow.eval.openBtn' | t }}</span>
+    </button>
+  </div>
 </div>
 
 <ng-template #slotTpl let-v>
@@ -11,14 +17,17 @@
     class="slot"
     [class.new]="v.isNew"
     [class.on]="tip()?.slot === v.slot"
+    [class.picked]="selectedSlot() === v.slot"
     [style.grid-area]="v.area || null"
     [attr.aria-describedby]="tip()?.slot === v.slot ? 'follow-item-tip' : null"
+    (click)="selectSlot(v)"
     (mouseenter)="showTip(v, $event)"
     (mouseleave)="hideTip()"
     (focus)="showTip(v, $event)"
     (blur)="hideTip()"
     (keydown.escape)="hideTip()"
   >
+    <span class="mk-ic" aria-hidden="true"><app-icon name="search" [size]="11" /></span>
     <span class="art" aria-hidden="true">
       @if (v.icon) {
         <img [src]="v.icon" alt="" loading="lazy" />
@@ -56,4 +65,4 @@
     <app-item-box [tip]="ti" />
   </div>
 }
-<p class="hint">{{ 'follow.items.hint' | t }}</p>
+<p class="hint">{{ 'follow.items.hintClick' | t }}</p>

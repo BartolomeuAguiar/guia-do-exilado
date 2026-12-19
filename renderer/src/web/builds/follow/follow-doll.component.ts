@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import type { FollowItem, FollowStage } from '../../../../../ipc/models';
 import { NgTemplateOutlet } from '@angular/common';
 import { TPipe } from '../../i18n/i18n';
@@ -108,6 +108,9 @@ export class FollowDollComponent {
   readonly stage = input.required<FollowStage>();
   readonly prev = input<FollowStage | null>(null);
   readonly title = input('');
+  readonly selectedSlot = input<string | null>(null);
+  readonly pickItem = output<FollowItem>();
+  readonly openEval = output<void>();
   // Like the game: the item box shows while the mouse (or keyboard focus) is on the slot.
   protected readonly tip = signal<TipView | null>(null);
   // Drawn by the same box as the price check eye.
@@ -174,6 +177,11 @@ export class FollowDollComponent {
 
   protected hideTip(): void {
     this.tip.set(null);
+  }
+
+  protected selectSlot(view: SlotView): void {
+    this.hideTip();
+    this.pickItem.emit(view.item);
   }
 
   private fallbackIcon(item: FollowItem, kind: string): string {

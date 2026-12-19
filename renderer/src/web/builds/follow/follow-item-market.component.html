@@ -1,0 +1,166 @@
+<div class="mk-head">
+  <div class="mk-title">
+    <strong [class]="'r-' + itemRarity()">{{ itemTitle() }}</strong>
+    @if (item().base && item().base !== itemTitle()) {
+      <span class="mk-base">{{ item().base }}</span>
+    }
+    <span class="mk-cls">{{ tradePlan().itemClass }}</span>
+  </div>
+  <div class="mk-acts">
+    <button type="button" class="btn primary small" [disabled]="searching() || preparing()" (click)="runSearch()">
+      <app-icon name="search" [size]="14" />
+      <span>{{ (searching() ? 'follow.market.searching' : 'follow.market.search') | t }}</span>
+    </button>
+    <button type="button" class="btn small" (click)="openTradeSite()">
+      <app-icon name="external" [size]="14" />
+      <span>{{ 'follow.market.openSite' | t }}</span>
+    </button>
+  </div>
+</div>
+
+<div class="mk-controls">
+  @if (price.leagues().length) {
+    <label class="ctrl">
+      <span>{{ 'follow.market.league' | t }}</span>
+      <select [ngModel]="activeLeague()" (ngModelChange)="setLeague($event)">
+        @for (lg of price.leagues(); track lg.id) {
+          <option [value]="lg.id">{{ lg.text }}</option>
+        }
+      </select>
+    </label>
+  }
+
+  @if (!isUnique() && item().base) {
+    <label class="ctrl chk">
+      <input type="checkbox" [checked]="matchBase()" (change)="setMatchBase($any($event.target).checked)" />
+      <span>{{ 'follow.market.exactBase' | t: { base: item().base } }}</span>
+    </label>
+  }
+
+  @if (!isUnique()) {
+    <div class="ctrl tol">
+      <span>{{ 'follow.market.tolerance' | t }}</span>
+      <div class="tol-btns">
+        @for (pct of tolerances; track pct) {
+          <button type="button" class="tol-btn" [class.on]="rangePct() === pct" (click)="setRange(pct)">
+            {{ pct === 0 ? '0%' : '-' + pct + '%' }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <div class="ctrl price-cap">
+    <span>{{ 'follow.market.maxPrice' | t }}</span>
+    <input
+      type="number"
+      min="1"
+      [placeholder]="'follow.market.any' | t"
+      [value]="maxPrice() ?? ''"
+      (input)="setMaxPrice($any($event.target).value)"
+    />
+    <select [ngModel]="currency()" (ngModelChange)="setCurrency($event)">
+      <option value="">{{ 'follow.market.anyCur' | t }}</option>
+      <option value="exalted">Exalted</option>
+      <option value="divine">Divine</option>
+      <option value="chaos">Chaos</option>
+    </select>
+  </div>
+</div>
+
+@if (preparing()) {
+  <p class="mk-note">{{ 'follow.market.loadingData' | t }}</p>
+} @else if (prepError()) {
+  <p class="mk-err">{{ prepError() }}</p>
+} @else if (tradePlan().stats.length) {
+  <div class="mk-stats">
+    <div class="mk-st-hd">
+      <span>{{ 'follow.market.modsTitle' | t: { on: enabledCount(), total: tradePlan().stats.length } }}</span>
+    </div>
+    <ul class="st-list">
+      @for (st of tradePlan().stats; track st.key) {
+        <li [class.on]="st.enabled">
+          <label class="st-lbl">
+            <input type="checkbox" [checked]="st.enabled" (change)="toggleStat(st.key)" />
+            <span class="st-txt">{{ st.text }}</span>
+          </label>
+          @if (st.value !== null) {
+            <input
+              type="number"
+              class="st-min"
+              [value]="st.min ?? ''"
+              [attr.aria-label]="'follow.market.minVal' | t"
+              (input)="setMin(st.key, $any($event.target).value)"
+            />
+          }
+        </li>
+      }
+    </ul>
+  </div>
+} @else if (!isUnique()) {
+  <p class="mk-note">{{ 'follow.market.noMods' | t }}</p>
+}
+
+@if (searchError()) {
+  <div class="mk-err-box">
+    <p class="mk-err">{{ searchError() }}</p>
+    @if (errorCode() === 'blocked') {
+      <button type="button" class="btn small" (click)="openSiteCheck()">{{ 'follow.market.verifySite' | t }}</button>
+    }
+  </div>
+}
+
+@if (offers().length) {
+  <div class="mk-res">
+    <div class="mk-res-hd">
+      <span>{{ 'follow.market.found' | t: { shown: offers().length, total: total() } }}</span>
+    </div>
+    <ul class="offer-list">
+      @for (row of offers(); track row.listing.id) {
+        <li class="offer">
+          <div class="of-top">
+            <span class="of-price">
+              @if (row.listing.image) {
+                <img [src]="row.listing.image" alt="" />
+              }
+              <b>{{ row.listing.amount }}</b> {{ row.listing.currencyText }}
+            </span>
+            <span class="of-name">{{ row.title }}</span>
+            @if (row.listing.dps) {
+              <span class="of-meta">DPS {{ row.listing.dps }}</span>
+            }
+            @if (row.listing.ilvl) {
+              <span class="of-meta">ilvl {{ row.listing.ilvl }}</span>
+            }
+            <span class="of-ago">{{ row.listing.ago }}</span>
+          </div>
+          @if (row.mods.length) {
+            <p class="of-mods">{{ row.mods.join(' · ') }}</p>
+          }
+          <div class="of-acts">
+            @if (row.rawText) {
+              <button type="button" class="mini ok" (click)="evalOffer(row)">
+                <app-icon name="spark" [size]="13" /> {{ 'follow.market.evalOffer' | t }}
+              </button>
+              <button type="button" class="mini" (click)="copyOffer(row)">
+                <app-icon [name]="copiedId() === row.listing.id ? 'check' : 'copy'" [size]="13" />
+                {{ (copiedId() === row.listing.id ? 'follow.market.copied' : 'follow.market.copyOffer') | t }}
+              </button>
+            }
+            @if (row.listing.hideoutToken) {
+              <button type="button" class="mini" (click)="travel(row)">
+                <app-icon name="house" [size]="13" /> {{ 'follow.market.travel' | t }}
+              </button>
+            } @else if (row.listing.whisper) {
+              <button type="button" class="mini" (click)="whisper(row)">
+                <app-icon name="chat" [size]="13" /> {{ 'follow.market.whisper' | t }}
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  </div>
+} @else if (!searching() && queryId() && total() === 0) {
+  <p class="mk-note">{{ 'follow.market.empty' | t }}</p>
+}

@@ -8,11 +8,18 @@ const { RENDERER_DIR, DEV_URL } = require('../app/constants.cjs');
 
 function registerOverlayProtocol() {
   protocol.handle('gde', (req) => {
-    let rel;
+    let parsed;
     try {
-      rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '') || 'index.html';
+      parsed = new URL(req.url);
     } catch {
       return new Response('', { status: 400 });
+    }
+    const rel = decodeURIComponent(parsed.pathname).replace(/^\/+/, '') || 'index.html';
+    // Development: proxy gde://<host>/... to the Angular dev server (127.0.0.1:4300).
+    // Keeps isolated Chromium zoom per overlay origin while avoiding Windows IPv4/IPv6 mismatch.
+    if (DEV_URL) {
+      const target = `${DEV_URL.replace(/\/+$/, '')}/${rel}${parsed.search || ''}`;
+      return net.fetch(target, { headers: req.headers, method: req.method });
     }
     const file = path.normalize(path.join(RENDERER_DIR, rel));
     // With the trailing separator: a sibling folder with a similar name does not pass.
@@ -22,7 +29,6 @@ function registerOverlayProtocol() {
 }
 
 function overlayUrl(hash, host = 'overlay') {
-  if (DEV_URL) return `${DEV_URL.replace('localhost', host === 'item' ? '[::1]' : '127.0.0.1')}/#/${hash}`;
   return `gde://${host}/index.html#/${hash}`;
 }
 
@@ -71,17 +77,33 @@ function overlayWindows() {
   return appWindows().filter((w) => w !== shared.mainWin);
 }
 
+const { dlog } = require('../app/debug-log.cjs');
+
 // Rare overlays are created on demand (each window is a ~80 MB Chromium process); waits up to 6 s for the page to mount.
 function whenOverlayReady(win, selector) {
   return new Promise((resolve) => {
     if (win && win.__ready) return resolve(true);
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      if (win && !win.isDestroyed()) win.webContents.removeListener('did-fail-load', onFail);
+      resolve(ok);
+    };
+    const onFail = (_e, code, desc, url) => {
+      if (code === -3) return; // ERR_ABORTED (normal hash navigation)
+      dlog('overlay: erro ao carregar', { code, desc, url: String(url || '').slice(0, 80) });
+      finish(false);
+    };
+    if (win && !win.isDestroyed()) win.webContents.on('did-fail-load', onFail);
     const t0 = Date.now();
     const check = () => {
-      if (!win || win.isDestroyed() || Date.now() - t0 > 6000) return resolve(false);
+      if (done) return;
+      if (!win || win.isDestroyed() || Date.now() - t0 > 6000) return finish(false);
       if (win.webContents.isLoading()) return void setTimeout(check, 40);
       win.webContents
         .executeJavaScript(`!!document.querySelector(${JSON.stringify(selector)})`)
-        .then((ok) => (ok ? ((win.__ready = true), resolve(true)) : void setTimeout(check, 40)), () => setTimeout(check, 60));
+        .then((ok) => (ok ? ((win.__ready = true), finish(true)) : void setTimeout(check, 40)), () => setTimeout(check, 60));
     };
     check();
   });

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, viewChild } from '@angular/core';
+import type { FollowItem } from '../../../../../ipc/models';
 import { DataService } from '../../background/data.service';
 import { I18n, TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
@@ -11,6 +12,8 @@ import { FollowGemsComponent } from './follow-gems.component';
 import { FollowHowtoComponent } from './follow-howto.component';
 import { FollowImportComponent } from './follow-import.component';
 import { FollowImportStore } from './follow-import.store';
+import { FollowItemEvalComponent } from './follow-item-eval.component';
+import { FollowItemMarketComponent } from './follow-item-market.component';
 import { FollowNotesComponent } from './follow-notes.component';
 import { FollowStagesComponent } from './follow-stages.component';
 import { previousStage } from './follow-stage';
@@ -21,7 +24,7 @@ const NINJA_CHARACTER = /^https:\/\/poe\.ninja\/poe2\/profile\/[^/]+\/[^/]+\/cha
 
 @Component({
   selector: 'app-follow-page',
-  imports: [TPipe, IconComponent, FollowStagesComponent, FollowAuditComponent, FollowGemsComponent, FollowDollComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, FollowHowtoComponent],
+  imports: [TPipe, IconComponent, FollowStagesComponent, FollowAuditComponent, FollowGemsComponent, FollowDollComponent, FollowItemMarketComponent, FollowItemEvalComponent, FollowTreeComponent, FollowNotesComponent, FollowImportComponent, FollowHowtoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './follow-page.component.html',
   styleUrl: './follow-page.component.scss',
@@ -38,6 +41,10 @@ export class FollowPageComponent {
   private readonly importBox = viewChild<FollowImportComponent>('side');
   protected readonly confirmStop = signal(false);
   protected readonly previewSanitized = signal(false);
+  protected readonly toolTab = signal<'market' | 'eval' | null>(null);
+  protected readonly pickedItem = signal<FollowItem | null>(null);
+  protected readonly incomingEval = signal<{ raw: string; at: number } | null>(null);
+  protected readonly auditDataset = this.auditData.dataset;
 
   // Shared with Alt+B and Alt+T: the level's stage, or the one picked here or with Q/E on the card.
   protected readonly selected = computed(() => Math.max(0, this.follow.viewed()));
@@ -69,7 +76,32 @@ export class FollowPageComponent {
     effect(() => {
       this.stage();
       this.previewSanitized.set(false);
+      this.pickedItem.set(null);
+      this.toolTab.set(null);
     });
+  }
+
+  protected onPickItem(item: FollowItem): void {
+    if (this.pickedItem()?.slot === item.slot && this.toolTab() === 'market') {
+      this.closeItemTools();
+      return;
+    }
+    this.pickedItem.set(item);
+    this.toolTab.set('market');
+  }
+
+  protected onOpenEval(): void {
+    this.toolTab.set('eval');
+  }
+
+  protected onEvaluateOffer(raw: string): void {
+    this.incomingEval.set({ raw, at: Date.now() });
+    this.toolTab.set('eval');
+  }
+
+  protected closeItemTools(): void {
+    this.toolTab.set(null);
+    this.pickedItem.set(null);
   }
 
   protected readonly art = computed(() => {

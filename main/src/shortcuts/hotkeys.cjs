@@ -72,6 +72,29 @@ function tryRegister(accel, fn) {
   return false;
 }
 
+// Fallback defaults matching renderer DEFAULT_CONFIG.hotkeys so hotkeys work before the first config:set (e.g. fresh dev userData).
+const DEFAULT_HOTKEYS = {
+  prev: '',
+  next: '',
+  pause: '',
+  toggleHud: 'Alt+H',
+  guideHold: 'Escape',
+  openGuide: '',
+  omnikey: 'Capslock',
+  hideout: 'F5',
+  macroMenu: 'F3',
+  regexMenu: 'F6',
+  priceCheck: 'Ctrl+D',
+  priceLocked: 'Ctrl+Alt+D',
+  pobCompare: 'Ctrl+Shift+C',
+  zoneLayouts: 'Alt+L',
+  passiveTree: 'Alt+T',
+  stashPrices: 'F7',
+  runeshape: 'Alt+R',
+  followBuild: 'Alt+B',
+  liveSearch: 'F8',
+};
+
 function registerHotkeys() {
   macroMenu.closeMacroMenu();
   regexMenu.closeRegexMenu();
@@ -96,7 +119,7 @@ function registerHotkeys() {
   pressGuard.reset();
   if (!shared.hotkeysActive) return;
   shared.hotkeyConflicts = new Set(); // only rebuilt on a real registration: the warning stays visible when the player opens the Guide
-  const hk = shared.config?.hotkeys || {};
+  const hk = { ...DEFAULT_HOTKEYS, ...(shared.config?.hotkeys || {}) };
   const bindFn = (accel, fn, opts) => (accel ? tryRegister(accel, pressGuard.oncePerPress(accel, fn, opts)) : false);
   const bindHeld = (accel, onDown, onUp) => (accel ? tryRegister(accel, pressGuard.whileHeld(accel, onDown, onUp)) : false);
   bindFn(hk.hideout, () => chat.sendChatCommand('/hideout', hk.hideout).catch((err) => dlog('hideout: erro', { msg: err.message })));
@@ -172,6 +195,9 @@ function registerHotkeys() {
       gameFocus.pollEnv();
     });
   }
+  if (shared.hotkeyConflicts.size > 0) {
+    dlog('atalho: conflito detectado (feche o Guia do Exilado instalado na bandeja ou outro overlay)', { conflitos: [...shared.hotkeyConflicts] });
+  }
 }
 
-Object.assign(exports, { registerHotkeys });
+Object.assign(exports, { registerHotkeys, DEFAULT_HOTKEYS });

@@ -104,16 +104,65 @@
                 }
               </div>
             }
-            @if (s.items.length || hasDisplayTree()) {
+            @if (s.items.length || hasDisplayTree() || toolTab()) {
               <div class="col">
                 @if (s.items.length) {
-                  <app-follow-doll [stage]="s" [prev]="prev()" [title]="stageTitle()" />
+                  <app-follow-doll
+                    [stage]="s"
+                    [prev]="prev()"
+                    [title]="stageTitle()"
+                    [selectedSlot]="pickedItem()?.slot ?? null"
+                    (pickItem)="onPickItem($event)"
+                    (openEval)="onOpenEval()"
+                  />
+                } @else if (!toolTab()) {
+                  <div class="eval-quick">
+                    <button type="button" class="btn small" (click)="onOpenEval()">
+                      <app-icon name="paste" [size]="14" /> {{ 'follow.eval.openBtn' | t }}
+                    </button>
+                  </div>
+                }
+                @if (toolTab(); as tab) {
+                  <section class="item-tools">
+                    <div class="it-tabs">
+                      @if (pickedItem()) {
+                        <button type="button" class="it-tab" [class.on]="tab === 'market'" (click)="toolTab.set('market')">
+                          <app-icon name="search" [size]="14" />
+                          <span>{{ 'follow.market.tab' | t }}</span>
+                        </button>
+                      }
+                      <button type="button" class="it-tab" [class.on]="tab === 'eval'" (click)="toolTab.set('eval')">
+                        <app-icon name="paste" [size]="14" />
+                        <span>{{ 'follow.eval.tab' | t }}</span>
+                      </button>
+                      <button type="button" class="it-close" [attr.aria-label]="'follow.close' | t" (click)="closeItemTools()">×</button>
+                    </div>
+                    @if (tab === 'market' && pickedItem(); as pi) {
+                      <app-follow-item-market [item]="pi" (evaluateOffer)="onEvaluateOffer($event)" />
+                    } @else if (tab === 'eval') {
+                      <app-follow-item-eval
+                        [stage]="s"
+                        [build]="b"
+                        [dataset]="auditDataset()"
+                        [preferredSlot]="pickedItem()?.slot ?? null"
+                        [incoming]="incomingEval()"
+                      />
+                    }
+                  </section>
                 }
                 @if (displayTree(); as tr) {
                   @if (tr.nodes.length) {
                     <app-follow-tree [tree]="tr" [prevTree]="displayPrevTree()" [title]="stageTitle()" />
                   }
                 }
+              </div>
+            } @else {
+              <div class="col">
+                <div class="eval-quick">
+                  <button type="button" class="btn small" (click)="onOpenEval()">
+                    <app-icon name="paste" [size]="14" /> {{ 'follow.eval.openBtn' | t }}
+                  </button>
+                </div>
               </div>
             }
           </div>
