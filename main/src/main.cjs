@@ -63,6 +63,7 @@ const runesWindow = require('./windowing/runes-window.cjs');
 const followWindow = require('./windowing/follow-window.cjs');
 const noticeWindow = require('./windowing/notice-window.cjs');
 const followIpc = require('./follow/follow-ipc.cjs');
+const characterIpc = require('./character/character-ipc.cjs');
 const followPages = require('./follow/page-window.cjs');
 
 // --- slot: live ---
@@ -138,6 +139,7 @@ function registerIpc() {
 
   // --- slot: follow ---
   followIpc.registerFollowIpc();
+  characterIpc.registerCharacterIpc();
   followWindow.registerFollowWindowIpc();
   noticeWindow.registerNoticeIpc();
 

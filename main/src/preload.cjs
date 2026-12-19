@@ -189,6 +189,11 @@ contextBridge.exposeInMainWorld('exilado', {
     noticeSize: (w, h) => ipcRenderer.send('follow:notice-size', w, h),
   },
 
+  // --- slot: character ---
+  character: {
+    import: (input) => ipcRenderer.invoke('character:import', String(input ?? '')),
+  },
+
   // --- slot: live ---
   live: {
     state: () => ipcRenderer.invoke('live:state'),

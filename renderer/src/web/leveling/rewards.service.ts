@@ -56,7 +56,8 @@ export class RewardsService {
     return items
       .split(',')
       .map((p) => p.trim())
-      .filter((p) => p && !/\[(DNT|UNUSED)/i.test(p) && !/respec/i.test(p))
+      // poe2db lists unused game data ([DNT-UNUSED]) and "None" where a quest gives nothing.
+      .filter((p) => p && !/\[(DNT|UNUSED)/i.test(p) && !/^(None|Nenhum|Nenhuma)$/i.test(p) && !/respec/i.test(p))
       .map((part) => {
         const qty = /^(\d+)\s+/.exec(part)?.[1] ?? /\bx(\d+)\b/i.exec(part)?.[1];
         const level = /Level (\d+)/i.exec(part)?.[1];

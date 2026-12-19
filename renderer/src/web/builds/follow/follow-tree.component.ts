@@ -5,6 +5,8 @@ import { PobService } from '../../background/pob.service';
 import { TPipe } from '../../i18n/i18n';
 import { IconComponent } from '../../ui/icon.component';
 import { demoTree } from '../../passive-tree/tree-demo';
+import { ATTRS, attrLabels, attrMap } from '../../passive-tree/tree-attr';
+import { DataService } from '../../background/data.service';
 import { paintStageTree, stagePoints, type TreeFrame, type TreeView } from './follow-tree-paint';
 
 type TreeState = { kind: 'loading' } | { kind: 'ready'; tree: Pob2Tree } | { kind: 'none' };
@@ -63,6 +65,9 @@ const DEMO_VERSION = 'demo';
           @if (set2().size) {
             <i class="dot set2"></i>{{ 'follow.tree.set2' | t }}
           }
+          @for (a of usedAttrs(); track a) {
+            <i class="badge {{ a }}" aria-hidden="true" [title]="'treeov.attr' | t">{{ attr().letters[a] }}</i>{{ attr().names[a] }}
+          }
         </span>
       }
     </div>
@@ -76,6 +81,7 @@ const DEMO_VERSION = 'demo';
 })
 export class FollowTreeComponent {
   private readonly pob = inject(PobService);
+  private readonly data = inject(DataService);
   readonly tree = input.required<FollowTree>();
   readonly prevTree = input<FollowTree | null>(null);
   readonly title = input('');
@@ -96,6 +102,13 @@ export class FollowTreeComponent {
   private readonly before = computed(() => new Set(this.prevTree()?.nodes ?? []));
   protected readonly set1 = computed(() => new Set(this.tree().set1 ?? []));
   protected readonly set2 = computed(() => new Set(this.tree().set2 ?? []));
+  private readonly attrs = computed(() => {
+    const own = this.nodes();
+    const all = attrMap(this.tree());
+    return new Map([...all].filter(([id]) => own.has(id)));
+  });
+  protected readonly usedAttrs = computed(() => ATTRS.filter((a) => [...this.attrs().values()].includes(a)));
+  protected readonly attr = computed(() => attrLabels((k) => this.data.term(k)));
   private readonly loaded = computed(() => {
     const s = this.state();
     return s.kind === 'ready' ? s.tree : null;
@@ -133,7 +146,7 @@ export class FollowTreeComponent {
       const w = this.width() || box.clientWidth;
       const t = this.tree();
       const cls = tree.classes.find((c) => c.id === t.classId);
-      this.frame = paintStageTree(cv, w, box.clientHeight, { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2() }, this.view());
+      this.frame = paintStageTree(cv, w, box.clientHeight, { tree, nodes: this.nodes(), before: this.before(), startNode: cls?.startNode ?? null, set1: this.set1(), set2: this.set2(), attrs: this.attrs(), letters: this.attr().letters }, this.view());
     });
   }
 

@@ -1,8 +1,8 @@
 import type { BulkCategory, ServiceCategory, ServiceCurrency, ServiceEta, ServiceItem, ServiceKind, ServiceSchedule } from '../background/bridge';
 import type { I18n } from '../i18n/i18n';
 
-export type ServicesView = 'services' | 'market' | 'mine';
-export const VIEWS: readonly ServicesView[] = ['services', 'market', 'mine'];
+export type ServicesView = 'services' | 'market' | 'mine' | 'history';
+export const VIEWS: readonly ServicesView[] = ['services', 'market', 'mine', 'history'];
 
 export const SERVICE_TYPES: readonly ServiceCategory[] = ['ascendancy', 'boss', 'atlas', 'maps', 'campaign', 'craft', 'other'];
 export const BULK_TYPES: readonly BulkCategory[] = ['abyss', 'gold', 'bases', 'expedition', 'relic', 'fragment', 'gem', 'tablet', 'trial', 'waystone', 'other'];

@@ -201,6 +201,11 @@ function browserFallback(): ExiladoBridge {
       blur: () => {},
     },
 
+    // --- slot: character ---
+    character: {
+      import: async (input) => (input.trim() ? { ok: false, code: 'fetch' } : { ok: false, code: 'empty' }),
+    },
+
     // --- slot: follow ---
     // Browser test: #/follow?demo=1 and #/notice?demo=1 use sample data (follow-demo.ts).
     // Minha build follows the sample build until "Stop following"; any import brings it back, one starting with "error" fails.

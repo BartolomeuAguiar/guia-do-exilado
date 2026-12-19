@@ -225,6 +225,8 @@ for (const [label, stored] of [
   const { cfg } = await load({ version: 12, ui: { lang: 'pt-BR' }, hotkeys: { stashPrices: 'Alt+S', next: 'F7' }, regex: { seeded: true, saved: [] } });
   ok(cfg.hotkeys.stashPrices !== 'Alt+S', `v13: Alt+S sai do baú mesmo com F7 ocupado (ficou ${cfg.hotkeys.stashPrices})`);
   same(globalDupes(cfg.hotkeys), [], 'v12→18 com F7 ocupado: sem atalho repetido');
+  // Stash prices on F8 and runes on their F9 default: live search still gets a key.
+  same([cfg.hotkeys.stashPrices, cfg.hotkeys.runeshape, cfg.hotkeys.liveSearch], ['F8', 'F9', 'F10'], 'v17: busca ao vivo vai para F10 com F8 e F9 ocupados');
 }
 {
   const { cfg } = await load({ version: 16, ui: { lang: 'en' }, hotkeys: { liveSearch: 'Alt+W' }, regex: { seeded: true, saved: [] } });

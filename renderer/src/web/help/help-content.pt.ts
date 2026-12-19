@@ -40,7 +40,7 @@ export const HELP_PT: HelpSection[] = [
       { t: 'h', text: 'Abrir o app durante a partida' },
       {
         t: 'p',
-        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, na **Ajuda → Início**. Ao clicar de volta no jogo, o Guia some.',
+        text: 'Com o jogo em primeiro plano, **segure** [[hk:guideHold]]. O Guia aparece por cima do jogo, sem pausar. Um toque rápido na tecla continua funcionando normalmente no jogo. Se preferir uma tecla para só apertar, escolha uma em **Abrir o Guia**, na **Comece aqui → Início**. Ao clicar de volta no jogo, o Guia some.',
       },
       { t: 'h', text: 'Fechar e atualizar' },
       {
@@ -273,8 +273,14 @@ export const HELP_PT: HelpSection[] = [
         t: 'p',
         text: 'A nota **50** significa que o item é igual ao que você já está usando. Acima de 50, ele é melhor; abaixo, é pior. Se o item deixar alguma resistência abaixo do máximo ou faltar mana, nível ou atributo para usá-lo, o card avisa, mesmo com uma nota alta.',
       },
-      { t: 'tip', text: '**Dica:** a build do Upgrader é a mesma da aba **Minha build**. Na barra de cima você troca de build (ela passa a ser a sua build) e escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
+      { t: 'h', text: 'Meu personagem' },
+      {
+        t: 'p',
+        text: 'Para comparar com o que você está usando de verdade, importe seu personagem no Path of Building 2, copie o código e cole em **Meu personagem**. O Upgrader passa a usar ele; cole de novo sempre que o personagem mudar. Sem ele, vale a build da aba **Minha build**.',
+      },
+      { t: 'tip', text: '**Dica:** a tela **Meu personagem** também mostra o que falta para chegar na etapa atual da build que você segue. Na barra de cima do Upgrader você escolhe se quer avaliar o item para **Mapa** ou para **Chefe**.' },
       { t: 'goto', label: 'Abrir o Upgrader', route: '/upgrader' },
+      { t: 'goto', label: 'Abrir Meu personagem', route: '/meu-personagem' },
     ],
   },
   {
@@ -516,7 +522,7 @@ export const HELP_PT: HelpSection[] = [
         items: [
           {
             q: 'Os atalhos não fazem nada',
-            a: 'Os atalhos só funcionam com o jogo aberto na tela. Se aparecer um **!** vermelho no topo do app, o jogo está aberto como administrador: abra o jogo normalmente ou abra o Guia também como administrador. Se outro programa usa a mesma tecla, troque-a em **Ajuda → Início**.',
+            a: 'Os atalhos só funcionam com o jogo aberto na tela. Se aparecer um **!** vermelho no topo do app, o jogo está aberto como administrador: abra o jogo normalmente ou abra o Guia também como administrador. Se outro programa usa a mesma tecla, troque-a em **Comece aqui → Início**.',
           },
           { q: 'Os painéis não aparecem por cima do jogo', a: 'Deixe o jogo em **janela** ou **tela cheia sem bordas**. Em tela cheia comum, o Windows não deixa nada aparecer por cima.' },
           {

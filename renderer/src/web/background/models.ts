@@ -2,6 +2,9 @@ import type { StepKind } from '../../../../ipc/models';
 
 export type * from '../../../../ipc/models';
 
+// My character's fixed entry in config.pob.profiles.
+export const CHARACTER_PROFILE_ID = 'character';
+
 export interface AreaInfo {
   id: string;
   act: number;

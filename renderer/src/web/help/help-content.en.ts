@@ -40,7 +40,7 @@ export const HELP_EN: HelpSection[] = [
       { t: 'h', text: 'Open the app during a run' },
       {
         t: 'p',
-        text: 'With the game in focus, **hold** [[hk:guideHold]]. The Guide shows up on top of the game without pausing it. A quick tap on the key still works normally in the game. If you prefer a key you just press, pick one in **Open the Guide**, under **Help → Start**. Clicking back on the game hides the Guide.',
+        text: 'With the game in focus, **hold** [[hk:guideHold]]. The Guide shows up on top of the game without pausing it. A quick tap on the key still works normally in the game. If you prefer a key you just press, pick one in **Open the Guide**, under **Start here → Start**. Clicking back on the game hides the Guide.',
       },
       { t: 'h', text: 'Closing and updating' },
       {
@@ -273,8 +273,14 @@ export const HELP_EN: HelpSection[] = [
         t: 'p',
         text: 'A score of **50** means the item is the same as the one you are already using. Above 50 it is better; below, it is worse. If the item drops a resistance below the cap or you lack mana, level or attributes to use it, the card warns you, even with a high score.',
       },
-      { t: 'tip', text: '**Tip:** the Upgrader build is the same as the **My build** tab. In the top bar you can switch builds (the new one becomes your build) and choose whether to rate the item for **Map** or **Boss**.' },
+      { t: 'h', text: 'My character' },
+      {
+        t: 'p',
+        text: 'To compare with what you really use, import your character in Path of Building 2, copy the code and paste it in **My character**. The Upgrader then uses it; paste again whenever your character changes. Without it, the **My build** build is used.',
+      },
+      { t: 'tip', text: '**Tip:** the **My character** screen also shows what is missing to reach the current stage of the build you follow. In the Upgrader top bar you choose whether to rate the item for **Map** or **Boss**.' },
       { t: 'goto', label: 'Open the Upgrader', route: '/upgrader' },
+      { t: 'goto', label: 'Open My character', route: '/meu-personagem' },
     ],
   },
   {
@@ -516,7 +522,7 @@ export const HELP_EN: HelpSection[] = [
         items: [
           {
             q: 'The hotkeys do nothing',
-            a: 'The hotkeys only work with the game open on screen. If a red **!** shows at the top of the app, the game is running as administrator: open the game normally or open the Guide as administrator too. If another program uses the same key, change it in **Help → Start**.',
+            a: 'The hotkeys only work with the game open on screen. If a red **!** shows at the top of the app, the game is running as administrator: open the game normally or open the Guide as administrator too. If another program uses the same key, change it in **Start here → Start**.',
           },
           { q: 'The panels do not show on top of the game', a: 'Set the game to **windowed** or **borderless fullscreen**. In regular fullscreen, Windows does not let anything show on top.' },
           {

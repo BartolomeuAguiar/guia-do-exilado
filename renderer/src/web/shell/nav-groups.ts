@@ -7,7 +7,7 @@ export interface NavLink {
   readonly path: string;
   // Screens that live inside /ferramentas or /servicos are picked by ?tab=.
   readonly tab?: string;
-  // Other ?tab= values shown as tabs inside the same screen (Tools: Alarms and Notes; Services: Market and My listings).
+  // Other ?tab= values shown as tabs inside the same screen (Tools: Alarms and Notes; Services: Market, My listings and History).
   readonly alsoTabs?: readonly string[];
   readonly icon: string;
   readonly label: string;
@@ -33,9 +33,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     id: 'featured',
     label: 'nav.group.featured',
     links: [
-      { path: CASTLES, icon: 'castle', label: 'nav.castles', tone: 'war' },
-      { path: SERVICES, tab: 'services', alsoTabs: ['market', 'mine'], icon: 'scale', label: 'nav.group.services', tone: 'market' },
       { path: '/ajuda', icon: 'help', label: 'nav.help', tone: 'help' },
+      { path: CASTLES, icon: 'castle', label: 'nav.castles', tone: 'war' },
+      { path: SERVICES, tab: 'services', alsoTabs: ['market', 'mine', 'history'], icon: 'scale', label: 'nav.group.services', tone: 'market' },
     ],
   },
   {
@@ -44,6 +44,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     links: [
       { path: '/campanha', icon: 'map', label: 'nav.campaign' },
       { path: '/minha-build', icon: 'route', label: 'nav.myBuild' },
+      { path: '/meu-personagem', icon: 'hood', label: 'nav.myCharacter' },
       { path: '/builds', icon: 'swords', label: 'nav.builds' },
       { path: '/guias', icon: 'book', label: 'nav.guides' },
     ],

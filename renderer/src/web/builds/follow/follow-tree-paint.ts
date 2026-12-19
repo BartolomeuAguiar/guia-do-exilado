@@ -1,4 +1,5 @@
 // Whole tree in grey with the stage's points on top: white = taken before, orange = new in this stage. Pure, no Angular.
+import { paintAttrBadge, type Attr, type AttrLetters } from '../../passive-tree/tree-attr';
 import { LINE_WIDTH, NODE_RADIUS, connector, nodeKind, nodePosition, visibleIn, type GeoNode, type GeoTree, type Point, type Segment } from '../../passive-tree/tree-geometry';
 
 export interface TreeStagePaint {
@@ -9,6 +10,9 @@ export interface TreeStagePaint {
   // Points that only count with weapon set 1 or 2.
   set1?: ReadonlySet<number>;
   set2?: ReadonlySet<number>;
+  // Attribute picked on attribute points, with its letter in the game language.
+  attrs?: ReadonlyMap<number, Attr>;
+  letters?: AttrLetters;
 }
 
 const GREY_LINE = '#2e2a24';
@@ -206,6 +210,14 @@ export function paintStageTree(canvas: HTMLCanvasElement, width: number, height:
     ctx.strokeStyle = freshSet ? ADDED : 'rgba(0, 0, 0, 0.75)';
     ctx.lineWidth = px(freshSet ? 2 : 1);
     ctx.stroke();
+  }
+  const letters = p.letters;
+  if (letters && p.attrs?.size) {
+    for (const [id, attr] of p.attrs) {
+      const at = pos.get(id);
+      const n = p.tree.nodes[String(id)];
+      if (at && n && taken.has(id)) paintAttrBadge(ctx, at.x, at.y, Math.max(px(nodeKind(n) === 'normal' ? 3 : 4.5), NODE_RADIUS[nodeKind(n)]), attr, letters, unit);
+    }
   }
   return f;
 }

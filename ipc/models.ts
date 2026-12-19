@@ -114,6 +114,10 @@ export interface FollowTree {
   // Points that only count with weapon set 1 or 2 (also listed in nodes).
   set1?: number[];
   set2?: number[];
+  // Attribute picked on attribute points (Path of Building only).
+  str?: number[];
+  dex?: number[];
+  int?: number[];
 }
 
 export interface FollowStage {
@@ -161,6 +165,16 @@ export interface PobConfig {
   activeProfileId: string;
   profiles: PobBuildProfile[];
   overlayPosition: 'cursor' | 'side';
+}
+
+// The player's own character (PoB2 code or paste link); written only by the renderer.
+export interface CharacterConfig {
+  profileId: string;
+  pastedAt: number;
+  level: number | null;
+  className: string;
+  ascendancy: string;
+  sourceUrl: string;
 }
 
 export interface AppConfig {
@@ -256,6 +270,8 @@ export interface AppConfig {
 
   price: { enabled: boolean; league: string; statRange: number; exact: boolean; listing: 'securable' | 'available' | 'online' | 'any'; coreCurrency: 'exalted' | 'chaos'; showSeller: boolean; accountName: string; defaultAll: boolean; restoreClipboard: boolean };
   pob: PobConfig;
+  // Set: Upgrader and the comparator use this character instead of the followed build.
+  character?: CharacterConfig;
   macros: { items: ChatMacro[] };
   updates: { autoCheck: boolean };
   ui: { lang: UiLang; gameNames: GameNamesMode; /** Set by hand: automatic detection no longer changes it. */ gameNamesManual?: boolean; /** 1 = original; default 1.1. */ appScale?: number; /** The first-run welcome on the Help page was closed. */ welcomed?: boolean; /** Main-window animations; default full. */ motion?: MotionLevel; /** Side menu shows icons only. */ sideMini?: boolean; /** Side menu kept open where it would shrink by itself (narrow window, Economy, Filter). */ sidePinned?: boolean; };

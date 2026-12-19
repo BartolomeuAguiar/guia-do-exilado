@@ -266,6 +266,10 @@ export interface PobTreeSpec {
   // Points that only count with weapon set 1 or 2 (also listed in nodes).
   set1?: number[];
   set2?: number[];
+  // Attribute picked on attribute points (Path of Building only).
+  str?: number[];
+  dex?: number[];
+  int?: number[];
 }
 
 export interface PobBuildData {
@@ -870,6 +874,9 @@ export interface ExiladoBridge {
   // --- slot: follow ---
   follow: ExiladoFollowApi;
 
+  // --- slot: character ---
+  character: ExiladoCharacterApi;
+
   // --- slot: live ---
   live: ExiladoLiveApi;
 
@@ -1042,6 +1049,15 @@ export interface FollowNoticeGroup {
   skill: string;
   isNew: boolean;
   supports: string[];
+}
+
+export type CharacterImportResult =
+  | { ok: true; xmlPath: string; meta: { level: number | null; className: string; ascendancy: string } }
+  | { ok: false; code: 'not-pob' | 'empty' | 'fetch' | 'invalid' };
+
+export interface ExiladoCharacterApi {
+  // Main window. input = PoB2 code or PoB2 paste link; saved as pob-builds/character.xml.
+  import(input: string): Promise<CharacterImportResult>;
 }
 
 export interface ExiladoFollowApi {
@@ -1363,6 +1379,8 @@ export interface ServiceRequest {
   character: string;
   title: string;
   qty: number | null;
+  // A service or a market purchase; null when the server does not say.
+  kind: 'service' | 'sale' | null;
   createdAt: number;
   canVouch: boolean;
   vouched: boolean;

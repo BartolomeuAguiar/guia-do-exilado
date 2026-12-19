@@ -20,6 +20,11 @@
   --ok: #7fd18b;
   --edge: #e8d36a;
   --warn: #f0a04b;
+  // Attribute badges on the passive trees (ATTR_COLOR in passive-tree/tree-attr.ts).
+  --attr-str: #ff8a78;
+  --attr-dex: #8fe39c;
+  --attr-int: #8ab8ff;
+  --attr-plate: #120e0b;
   --danger: #ec6a5a;
   --radius: 10px;
   --page-x: clamp(16px, 2.2vw, 40px);
