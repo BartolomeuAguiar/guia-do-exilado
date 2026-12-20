@@ -1,0 +1,277 @@
+<div class="ev-top">
+  <div class="ev-intro">
+    <p>{{ 'follow.eval.howto' | ft }}</p>
+  </div>
+  <div class="ev-acts">
+    @if (hasChar() && hasGuide()) {
+      <div class="ev-mode" role="group" [attr.aria-label]="'char.eval.compareAgainst' | ft">
+        <button type="button" class="m-btn" [class.on]="activeBaseline() === 'char'" (click)="setBaseline('char')">
+          <app-icon name="users" [size]="12" /> {{ 'char.eval.modeChar' | ft }}
+        </button>
+        <button type="button" class="m-btn" [class.on]="activeBaseline() === 'guide'" (click)="setBaseline('guide')">
+          <app-icon name="book" [size]="12" /> {{ 'char.eval.modeGuide' | ft }}
+        </button>
+      </div>
+    }
+    <button type="button" class="btn primary small" (click)="pasteFromClipboard()">
+      <app-icon name="paste" [size]="14" />
+      <span>{{ 'follow.eval.pasteBtn' | ft }}</span>
+    </button>
+    <button type="button" class="btn small ghost" (click)="showTextarea.set(!showTextarea())">
+      <app-icon name="edit" [size]="14" />
+      <span>{{ (showTextarea() ? 'follow.eval.hideBox' : 'follow.eval.showBox') | ft }}</span>
+    </button>
+    @if (rawInput()) {
+      <button type="button" class="btn small ghost" (click)="clear()">
+        <app-icon name="trash" [size]="14" />
+        <span>{{ 'follow.eval.clear' | ft }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+@if (clipError()) {
+  <p class="ev-err">{{ clipError() }}</p>
+}
+
+@if (showTextarea() || !rawInput()) {
+  <textarea
+    class="ev-box"
+    rows="5"
+    [placeholder]="'follow.eval.placeholder' | ft"
+    [ngModel]="rawInput()"
+    (ngModelChange)="onTextChange($event)"
+  ></textarea>
+}
+
+@if (translating()) {
+  <p class="ev-note">{{ 'follow.eval.translating' | ft }}</p>
+}
+
+@if (report(); as rep) {
+  @if (!rep.valid) {
+    <p class="ev-err">{{ isEn() ? rep.errorEn : rep.errorPt }}</p>
+  } @else {
+    @if (charReport(); as cr) {
+      <div [class]="'verdict char-verdict cv-' + cr.charVerdict">
+        <div class="vd-head">
+          <div class="vd-left">
+            <span class="vd-pill">{{ 'char.eval.verdict.' + cr.charVerdict | ft }}</span>
+            @if (cr.estimatedDpsDeltaPct !== null && cr.estimatedDpsDeltaPct !== 0) {
+              <span class="dps-pill" [class.up]="cr.estimatedDpsDeltaPct > 0" [class.down]="cr.estimatedDpsDeltaPct < 0">
+                {{ formatSigned(cr.estimatedDpsDeltaPct, '% DPS') }}
+              </span>
+            }
+            <strong [class]="'r-' + rep.pastedRarity">{{ rep.pastedName }}</strong>
+            @if (rep.pastedBase && rep.pastedBase !== rep.pastedName) {
+              <span class="vd-base">{{ rep.pastedBase }}</span>
+            }
+          </div>
+          @if (cr.candidateItem) {
+            <button type="button" class="btn small" [class.primary]="cr.makesDifference" (click)="equipOnCharacter()">
+              <app-icon [name]="equippedNotice() ? 'check' : 'download'" [size]="13" />
+              <span>{{ (equippedNotice() ? 'char.eval.equippedBtn' : 'char.eval.equipBtn') | ft }}</span>
+            </button>
+          }
+        </div>
+
+        @if (rep.candidateSlots.length > 1) {
+          <div class="vd-slots">
+            @for (sl of rep.candidateSlots; track sl) {
+              <button type="button" class="sl-btn" [class.on]="rep.slot === sl" (click)="pickSlot(sl)">
+                {{ sl === 'ring1' ? 'Ring 1' : sl === 'ring2' ? 'Ring 2' : sl }}
+              </button>
+            }
+          </div>
+        }
+
+        <div class="vd-vs">
+          <span>
+            <b>{{ 'char.eval.equippedNow' | ft }}</b>
+            {{ rep.currentItem ? (rep.currentItem.name || rep.currentItem.base) : ('follow.eval.emptySlot' | ft) }}
+          </span>
+          <span class="arr" aria-hidden="true">→</span>
+          <span>
+            <b>{{ 'follow.eval.pasted' | ft }}</b>
+            {{ rep.pastedName }}
+          </span>
+        </div>
+
+        @if (cr.warnings.length) {
+          <div class="cv-warns">
+            @for (w of cr.warnings; track $index) {
+              <p [class]="'cv-warn sev-' + w.severity">
+                <app-icon name="info" [size]="13" />
+                <span>{{ isEn() ? w.textEn : w.textPt }}</span>
+              </p>
+            }
+          </div>
+        }
+
+        <ul class="cv-reasons">
+          @for (r of (isEn() ? cr.reasonsEn : cr.reasonsPt); track $index) {
+            <li>{{ r }}</li>
+          }
+        </ul>
+
+        <div class="cv-res-grid">
+          @for (r of cr.resChanges; track r.key) {
+            <div [class]="'cv-res-cell ' + resStateClass(r)">
+              <span class="cr-lbl">{{ isEn() ? r.labelEn : r.labelPt }}</span>
+              <span class="cr-vals">{{ r.beforeNet }}% → <b>{{ r.afterNet }}%</b></span>
+              @if (r.state === 'cap-broken') {
+                <span class="cr-tag bad">{{ 'char.eval.capBroken' | ft }}</span>
+              } @else if (r.state === 'cap-reached') {
+                <span class="cr-tag ok">{{ 'char.eval.capReached' | ft }}</span>
+              } @else if (r.state === 'overcap-only') {
+                <span class="cr-tag mut">{{ 'char.eval.overcap' | ft }}</span>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="cv-totals">
+          <span class="ct-chip">
+            {{ 'char.eval.totLife' | ft }}: ~{{ cr.before.estimatedLife }} → <b>~{{ cr.after.estimatedLife }}</b>
+            @if (cr.after.estimatedLife !== cr.before.estimatedLife) {
+              <small [class.up]="cr.after.estimatedLife > cr.before.estimatedLife" [class.down]="cr.after.estimatedLife < cr.before.estimatedLife">
+                ({{ formatSigned(cr.after.estimatedLife - cr.before.estimatedLife) }})
+              </small>
+            }
+          </span>
+          @if (cr.before.energyShield > 0 || cr.after.energyShield > 0) {
+            <span class="ct-chip">
+              ES: {{ cr.before.energyShield }} → <b>{{ cr.after.energyShield }}</b>
+            </span>
+          }
+          @if (cr.before.evasion > 0 || cr.after.evasion > 0) {
+            <span class="ct-chip">
+              EV: {{ cr.before.evasion }} → <b>{{ cr.after.evasion }}</b>
+            </span>
+          }
+          @if (cr.before.armour > 0 || cr.after.armour > 0) {
+            <span class="ct-chip">
+              AR: {{ cr.before.armour }} → <b>{{ cr.after.armour }}</b>
+            </span>
+          }
+          @if (cr.before.spirit > 0 || cr.after.spirit > 0) {
+            <span class="ct-chip">
+              Spirit: {{ cr.before.spirit }} → <b>{{ cr.after.spirit }}</b>
+            </span>
+          }
+          @if (cr.before.str !== cr.after.str || cr.before.dex !== cr.after.dex || cr.before.int !== cr.after.int) {
+            <span class="ct-chip">
+              STR {{ formatSigned(cr.after.str - cr.before.str) }} ·
+              DEX {{ formatSigned(cr.after.dex - cr.before.dex) }} ·
+              INT {{ formatSigned(cr.after.int - cr.before.int) }}
+            </span>
+          }
+        </div>
+      </div>
+    } @else {
+      <div [class]="'verdict v-' + rep.verdict">
+        <div class="vd-left">
+          <span class="vd-pill">{{ 'follow.eval.verdict.' + rep.verdict | ft }}</span>
+          <strong [class]="'r-' + rep.pastedRarity">{{ rep.pastedName }}</strong>
+          @if (rep.pastedBase && rep.pastedBase !== rep.pastedName) {
+            <span class="vd-base">{{ rep.pastedBase }}</span>
+          }
+        </div>
+        @if (rep.candidateSlots.length > 1) {
+          <div class="vd-slots">
+            @for (sl of rep.candidateSlots; track sl) {
+              <button type="button" class="sl-btn" [class.on]="rep.slot === sl" (click)="pickSlot(sl)">
+                {{ sl === 'ring1' ? 'Ring 1' : sl === 'ring2' ? 'Ring 2' : sl }}
+              </button>
+            }
+          </div>
+        }
+        <p class="vd-sum">{{ isEn() ? rep.summaryEn : rep.summaryPt }}</p>
+        <div class="vd-vs">
+          <span>
+            <b>{{ 'follow.eval.current' | ft }}</b>
+            {{ rep.currentItem ? (rep.currentItem.name || rep.currentItem.base) : ('follow.eval.emptySlot' | ft) }}
+          </span>
+          <span class="arr" aria-hidden="true">→</span>
+          <span>
+            <b>{{ 'follow.eval.pasted' | ft }}</b>
+            {{ rep.pastedName }}
+          </span>
+        </div>
+      </div>
+    }
+
+    @if (pobLoading()) {
+      <p class="ev-note">{{ 'follow.eval.pobRunning' | ft }}</p>
+    } @else if (pobData(); as pd) {
+      <div class="ev-pob">
+        <span class="pob-lbl">{{ (pobSource() === 'char' ? 'char.eval.pobTitle' : 'follow.eval.pobTitle') | ft }}</span>
+        <app-compare-result [data]="pd" mode="panel" [raw]="rawInput()" />
+      </div>
+    }
+
+    @if (rep.resolvedIssues.length || rep.newIssues.length) {
+      <div class="ev-audit">
+        @for (f of rep.resolvedIssues; track f.id) {
+          <p class="au-row ok">
+            <app-icon name="circleCheck" [size]="14" />
+            <span><b>{{ 'follow.eval.resolved' | ft }}</b> {{ isEn() ? f.titleEn : f.titlePt }}</span>
+          </p>
+        }
+        @for (f of rep.newIssues; track f.id) {
+          <p class="au-row bad">
+            <app-icon name="info" [size]="14" />
+            <span><b>{{ 'follow.eval.newIssue' | ft }}</b> {{ isEn() ? f.titleEn : f.titlePt }}</span>
+          </p>
+        }
+      </div>
+    }
+
+    @if (groupedDeltas().length) {
+      <div class="ev-deltas">
+        @for (g of groupedDeltas(); track g.group) {
+          <section class="dg">
+            <h4>{{ 'follow.eval.group.' + g.group | ft }}</h4>
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th>{{ 'follow.eval.col.stat' | ft }}</th>
+                  <th>{{ 'follow.eval.col.before' | ft }}</th>
+                  <th>{{ 'follow.eval.col.after' | ft }}</th>
+                  <th>{{ 'follow.eval.col.diff' | ft }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of g.rows; track d.key) {
+                  <tr [class]="'dir-' + d.direction">
+                    <td>{{ isEn() ? d.labelEn : d.labelPt }}</td>
+                    <td class="num">{{ d.before }}{{ d.unit }}</td>
+                    <td class="num">{{ d.after }}{{ d.unit }}</td>
+                    <td class="num diff">{{ formatDelta(d) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+      </div>
+    }
+
+    @if (rep.mods.length) {
+      <div class="ev-mods">
+        <h4>{{ 'follow.eval.modsTitle' | ft }}</h4>
+        <ul class="mod-list">
+          @for (m of rep.mods; track $index) {
+            <li [class]="'m-' + m.kind" [attr.title]="isEn() ? m.reasonEn : m.reasonPt">
+              <span class="m-dot" aria-hidden="true"></span>
+              <span class="m-txt">{{ m.text }}</span>
+              @if (m.kind === 'dead') {
+                <span class="m-tag">{{ 'follow.eval.modDead' | ft }}</span>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  }
+}

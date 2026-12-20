@@ -8,12 +8,19 @@ const { RENDERER_DIR, DEV_URL } = require('../app/constants.cjs');
 
 function registerOverlayProtocol() {
   protocol.handle('gde', (req) => {
-    let rel;
+    let parsed;
     try {
-      rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '') || 'index.html';
+      parsed = new URL(req.url);
     } catch {
       return new Response('', { status: 400 });
     }
+    const rel = decodeURIComponent(parsed.pathname).replace(/^\/+/, '') || 'index.html';
+    // --- slot: forge --- (proxy gde:// to Angular dev server on 127.0.0.1 so overlays & hotkeys work in dev)
+    if (DEV_URL) {
+      const target = `${DEV_URL.replace(/\/+$/, '')}/${rel}${parsed.search || ''}`;
+      return net.fetch(target, { headers: req.headers, method: req.method });
+    }
+    // --- end slot: forge ---
     const file = path.normalize(path.join(RENDERER_DIR, rel));
     // With the trailing separator: a sibling folder with a similar name does not pass.
     if (file !== RENDERER_DIR && !file.startsWith(RENDERER_DIR + path.sep)) return new Response('', { status: 404 });
@@ -22,7 +29,6 @@ function registerOverlayProtocol() {
 }
 
 function overlayUrl(hash, host = 'overlay') {
-  if (DEV_URL) return `${DEV_URL.replace('localhost', host === 'item' ? '[::1]' : '127.0.0.1')}/#/${hash}`;
   return `gde://${host}/index.html#/${hash}`;
 }
 

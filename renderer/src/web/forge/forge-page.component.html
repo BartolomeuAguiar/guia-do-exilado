@@ -1,0 +1,121 @@
+<div class="forge-page">
+  <header class="fp-head">
+    <div class="fp-title">
+      <h1><app-icon name="spark" [size]="20" /> {{ 'forge.title' | ft }}</h1>
+      <p>{{ 'forge.subtitle' | ft }}</p>
+    </div>
+    <div class="fp-nav">
+      <a class="btn small" routerLink="/minha-build">
+        <app-icon name="route" [size]="14" /> {{ 'forge.goFollow' | ft }}
+      </a>
+    </div>
+  </header>
+
+  <app-forge-character (testItem)="openEvalFromChar($event.slot)" />
+
+  @if (build(); as b) {
+    @if (b.stages.length > 1) {
+      <section class="fp-stages">
+        <span class="fps-lbl">{{ 'forge.stageLabel' | ft }}</span>
+        <div class="fps-pills">
+          @for (st of b.stages; track st.id; let i = $index) {
+            <button
+              type="button"
+              class="stage-pill"
+              [class.on]="selectedStageIdx() === i"
+              [class.skipped]="st.skipped"
+              (click)="pickStage(i)"
+            >
+              {{ st.title.trim() || ('#' + (i + 1)) }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+
+    @if (auditReport(); as rep) {
+      <app-forge-audit
+        [report]="rep"
+        [title]="stageTitle()"
+        [preview]="previewSanitized()"
+        (previewChange)="previewSanitized.set($event)"
+      />
+    }
+  } @else {
+    <section class="fp-nobuild">
+      <div class="fnb-txt">
+        <strong><app-icon name="route" [size]="16" /> {{ 'forge.noBuildTitle' | ft }}</strong>
+        <p>{{ 'forge.noBuildDesc' | ft }}</p>
+      </div>
+      <a class="btn primary small" routerLink="/minha-build">
+        <app-icon name="route" [size]="14" /> {{ 'forge.goFollow' | ft }}
+      </a>
+    </section>
+  }
+
+  <section class="fp-tools">
+    <header class="fpt-head">
+      <div class="fpt-tabs" role="tablist">
+        @if (selectedItem()) {
+          <button
+            type="button"
+            role="tab"
+            class="fpt-tab"
+            [class.on]="toolTab() === 'market'"
+            [attr.aria-selected]="toolTab() === 'market'"
+            (click)="toolTab.set('market')"
+          >
+            <app-icon name="coins" [size]="14" />
+            <span>{{ 'follow.market.tab' | ft }}</span>
+          </button>
+        }
+        <button
+          type="button"
+          role="tab"
+          class="fpt-tab"
+          [class.on]="toolTab() === 'eval'"
+          [attr.aria-selected]="toolTab() === 'eval'"
+          (click)="toolTab.set('eval')"
+        >
+          <app-icon name="paste" [size]="14" />
+          <span>{{ 'follow.eval.tab' | ft }}</span>
+        </button>
+      </div>
+      <span class="fpt-hint">{{ 'forge.stageGearHint' | ft }}</span>
+    </header>
+
+    @if (stageItems().length) {
+      <div class="fpt-gear">
+        @for (it of stageItems(); track $index; let idx = $index) {
+          <button
+            type="button"
+            class="gear-chip"
+            [class.on]="selectedItemIdx() === idx"
+            (click)="pickStageItem(idx, toolTab())"
+          >
+            <app-icon [name]="slotIcon(it.slot)" [size]="13" />
+            <span [class]="'gc-name r-' + itemRarity(it)">{{ itemName(it) }}</span>
+          </button>
+        }
+      </div>
+    } @else if (build()) {
+      <p class="fpt-empty">{{ 'forge.stageGearEmpty' | ft }}</p>
+    }
+
+    <div class="fpt-body">
+      @if (toolTab() === 'market' && selectedItem(); as item) {
+        <app-forge-item-market [item]="item" (evaluateOffer)="onEvaluateOffer($event)" />
+      } @else {
+        <app-forge-item-eval
+          [stage]="stage()"
+          [build]="build()"
+          [character]="charSvc.character()"
+          [dataset]="auditData.dataset()"
+          [preferredSlot]="evalPreferredSlot() ?? selectedItem()?.slot ?? null"
+          [preferBaseline]="evalPreferBaseline()"
+          [incoming]="incomingEval()"
+        />
+      }
+    </div>
+  </section>
+</div>

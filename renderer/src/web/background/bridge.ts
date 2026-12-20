@@ -8,6 +8,9 @@ import { demoCastlesCard, demoCastlesState } from '../castles/castles-demo';
 import { demoAuthorFilters } from '../lootfilter/lootfilter-author-demo';
 import { demoMe, demoRequests, demoServices } from '../services/services-demo';
 import { demoPatrimonyProgress, demoPatrimonyState } from '../patrimony/patrimony-demo';
+// --- slot: forge:import ---
+import { createForgeFallback } from '../forge/forge-bridge-fallback';
+// --- end slot: forge:import ---
 
 export type * from '../../../../ipc/types';
 
@@ -400,6 +403,9 @@ function browserFallback(): ExiladoBridge {
         },
       };
     })(),
+    // --- slot: forge:fallback ---
+    forge: createForgeFallback(appOnly),
+    // --- end slot: forge:fallback ---
 
     lootfilter: {
       status: async () => ({ error: 'no-game-folder' as const }),

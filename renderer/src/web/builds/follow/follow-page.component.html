@@ -69,6 +69,9 @@
       }
 
       @if (stage(); as s) {
+        <!-- slot: forge -->
+        <app-forge-follow-banner [stage]="s" [build]="b" [title]="stageTitle()" />
+        <!-- end slot: forge -->
         @if (isEmptyStage()) {
           <p class="muted empty-stage">{{ 'follow.stage.empty' | t }}</p>
         } @else {

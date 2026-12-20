@@ -51,6 +51,9 @@ export const routes: Routes = [
       },
       { path: 'minha-build', loadComponent: () => import('./my-build/my-build.component').then((m) => m.MyBuildComponent) },
       { path: 'meu-personagem', loadComponent: () => import('./my-character/my-character.component').then((m) => m.MyCharacterComponent) },
+      // --- slot: forge ---
+      { path: 'forge', loadComponent: () => import('./forge/forge-page.component').then((m) => m.ForgePageComponent) },
+      // --- end slot: forge ---
       { path: 'economia', loadComponent: () => import('./economy/economy.component').then((m) => m.EconomyComponent) },
       { path: 'patrimonio', loadComponent: () => import('./patrimony/patrimony.component').then((m) => m.PatrimonyComponent) },
       { path: 'filtro', loadComponent: () => import('./lootfilter/lootfilter.component').then((m) => m.LootfilterComponent) },

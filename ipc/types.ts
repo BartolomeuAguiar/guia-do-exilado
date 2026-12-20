@@ -13,6 +13,10 @@ import type {
   WidgetKind,
   WidgetSnapshot,
 } from './models';
+// --- slot: forge:import ---
+import type { ForgeCharacterItem, ForgeCharacterProfile, ForgeGggCharacterEntry, ForgeReply, ForgeUpstreamCharStatus } from './forge-types';
+export type * from './forge-types';
+// --- end slot: forge:import ---
 
 type Unsub = () => void;
 
@@ -892,6 +896,9 @@ export interface ExiladoBridge {
 
   // --- slot: patrimony ---
   patrimony: ExiladoPatrimonyApi;
+  // --- slot: forge:prop ---
+  forge: ExiladoForgeApi;
+  // --- end slot: forge:prop ---
 
   lootfilter: ExiladoLootfilterApi;
   pobTrader: ExiladoPobTraderApi;
@@ -1525,3 +1532,21 @@ export interface ExiladoPatrimonyApi {
   setTabs(off: string[]): Promise<PatrimonyState>;
   onProgress(cb: (p: PatrimonyProgress) => void): Unsub;
 }
+// --- slot: forge:api ---
+export interface ExiladoForgeApi {
+  getCharacter(): Promise<ForgeCharacterProfile | null>;
+  upstreamStatus(): Promise<ForgeUpstreamCharStatus>;
+  importUpstream(): Promise<ForgeReply<ForgeCharacterProfile>>;
+  listGggCharacters(accountName?: string): Promise<ForgeReply<ForgeGggCharacterEntry[]>>;
+  importGggCharacter(opts: { character: string; accountName?: string; league?: string }): Promise<ForgeReply<ForgeCharacterProfile>>;
+  importNinjaCharacter(opts: { account: string; league: string; character: string }): Promise<ForgeReply<ForgeCharacterProfile>>;
+  importCharacterInput(input: string): Promise<ForgeReply<ForgeCharacterProfile>>;
+  importCharacterXmlFile(): Promise<ForgeReply<ForgeCharacterProfile | null>>;
+  refreshCharacter(): Promise<ForgeReply<ForgeCharacterProfile>>;
+  setCharacterSlot(slot: string, item: ForgeCharacterItem | null): Promise<ForgeReply<ForgeCharacterProfile>>;
+  setCharacterMeta(patch: { name?: string; level?: number; resPenalty?: number; className?: string; ascendancy?: string }): Promise<ForgeReply<ForgeCharacterProfile>>;
+  evaluateCharacterPob(itemText: string): Promise<PobReply<PobEvaluateData>>;
+  clearCharacter(): Promise<boolean>;
+  onCharacterChanged(cb: (char: ForgeCharacterProfile | null) => void): Unsub;
+}
+// --- end slot: forge:api ---

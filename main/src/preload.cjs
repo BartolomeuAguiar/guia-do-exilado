@@ -258,6 +258,9 @@ contextBridge.exposeInMainWorld('exilado', {
     setTabs: (off) => ipcRenderer.invoke('patrimony:set-tabs', Array.isArray(off) ? off.slice(0, 300).map((t) => String(t ?? '').slice(0, 40)) : []),
     onProgress: on('patrimony:progress'),
   },
+  // --- slot: forge ---
+  forge: require('./forge/forge-preload.cjs')(ipcRenderer, on),
+  // --- end slot: forge ---
 
   lootfilter: {
     status: () => ipcRenderer.invoke('lootfilter:status'),

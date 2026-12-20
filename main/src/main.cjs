@@ -77,6 +77,9 @@ const servicesIpc = require('./services/services-ipc.cjs');
 
 // --- slot: patrimony ---
 const patrimonyIpc = require('./patrimony/patrimony-ipc.cjs');
+// --- slot: forge:import ---
+const forgePlugin = require('./forge/forge-plugin.cjs');
+// --- end slot: forge:import ---
 
 // Test-only switches that loosen the focus and clipboard checks never apply to a release build.
 if (app.isPackaged) security.stripTestEnv(process.env);
@@ -157,6 +160,9 @@ function registerIpc() {
 
   // --- slot: patrimony ---
   patrimonyIpc.registerPatrimonyIpc();
+  // --- slot: forge:register ---
+  forgePlugin.registerForgeIpc();
+  // --- end slot: forge:register ---
 }
 
 app.on('second-instance', () => mainWindow.showMain());

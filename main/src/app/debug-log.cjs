@@ -30,7 +30,13 @@ function dlog(...args) {
       if (fs.existsSync(debugFile) && fs.statSync(debugFile).size > 512 * 1024) fs.renameSync(debugFile, debugFile + '.old');
     }
     const line = args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
-    fs.appendFileSync(debugFile, new Date().toISOString() + ' ' + scrubPersonal(line) + '\n');
+    const safe = scrubPersonal(line);
+    fs.appendFileSync(debugFile, new Date().toISOString() + ' ' + safe + '\n');
+    // --- slot: forge --- (dev console diagnostics for hotkeys & overlays)
+    if (process.env.ELECTRON_DEV_URL && /^(inicio|foco|atalho|jogo como administrador|jogo não encontrado|ipc recusado|overlay:|.+: janela não|.+: erro)/i.test(String(args[0] || ''))) {
+      console.log('[dev-diag]', safe);
+    }
+    // --- end slot: forge ---
   } catch {
     /* ignore */
   }

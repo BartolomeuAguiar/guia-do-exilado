@@ -98,11 +98,14 @@
     "icons:castles": "node dataParser/import-castles-art.mjs",
     "electron": "electron .",
     "app": "npm run build && electron .",
-    "dev": "npm run content && concurrently -k -n ng,electron \"ng serve --port 4300\" \"wait-on http-get://localhost:4300 && node scripts/dev-electron.mjs\"",
+    "dev": "npm run content && concurrently -k -n ng,electron \"ng serve --host 127.0.0.1 --port 4300\" \"wait-on http-get://127.0.0.1:4300 && node scripts/dev-electron.mjs\"",
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --win --dir",
     "dist:teste": "npm run build && electron-builder --win portable --config.directories.output=release-teste",
-    "icon": "electron scripts/make-icon.cjs"
+    "icon": "electron scripts/make-icon.cjs",
+    "forge:apply": "node scripts/forge/apply-plugin.mjs",
+    "forge:check": "node scripts/forge/check-forge.mjs",
+    "forge:test": "node --no-warnings scripts/forge/test-forge.mjs"
   },
   "private": true,
   "packageManager": "npm@11.20.0",

@@ -46,6 +46,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { path: '/campanha', icon: 'map', label: 'nav.campaign' },
       { path: '/minha-build', icon: 'route', label: 'nav.myBuild' },
       { path: '/meu-personagem', icon: 'hood', label: 'nav.myCharacter' },
+      // --- slot: forge ---
+      { path: '/forge', icon: 'spark', label: 'Build Forge' },
+      // --- end slot: forge ---
       { path: '/builds', icon: 'swords', label: 'nav.builds' },
       { path: '/guias', icon: 'book', label: 'nav.guides' },
     ],

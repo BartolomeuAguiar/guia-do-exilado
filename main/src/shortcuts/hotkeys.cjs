@@ -96,7 +96,15 @@ function registerHotkeys() {
   pressGuard.reset();
   if (!shared.hotkeysActive) return;
   shared.hotkeyConflicts = new Set(); // only rebuilt on a real registration: the warning stays visible when the player opens the Guide
-  const hk = shared.config?.hotkeys || {};
+  // --- slot: forge --- (fallback defaults so hotkeys work on fresh dev userData)
+  const hk = {
+    toggleHud: 'Alt+H', guideHold: 'Escape', omnikey: 'Capslock', hideout: 'F5',
+    macroMenu: 'F3', regexMenu: 'F6', priceCheck: 'Ctrl+D', priceLocked: 'Ctrl+Alt+D',
+    pobCompare: 'Ctrl+Shift+C', zoneLayouts: 'Alt+L', passiveTree: 'Alt+T',
+    stashPrices: 'F7', runeshape: 'Alt+R', followBuild: 'Alt+B', liveSearch: 'F8',
+    ...(shared.config?.hotkeys || {}),
+  };
+  // --- end slot: forge ---
   const bindFn = (accel, fn, opts) => (accel ? tryRegister(accel, pressGuard.oncePerPress(accel, fn, opts)) : false);
   const bindHeld = (accel, onDown, onUp) => (accel ? tryRegister(accel, pressGuard.whileHeld(accel, onDown, onUp)) : false);
   bindFn(hk.hideout, () => chat.sendChatCommand('/hideout', hk.hideout).catch((err) => dlog('hideout: erro', { msg: err.message })));

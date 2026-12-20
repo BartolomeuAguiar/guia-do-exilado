@@ -1,0 +1,387 @@
+<section class="char-card" [class.has-char]="!!char()">
+  @if (char(); as ch) {
+    <header class="cc-head">
+      <div class="cc-id">
+        <span class="cc-badge"><app-icon name="users" [size]="14" /> {{ 'char.badge' | ft }}</span>
+        <strong class="cc-name">{{ ch.name }}</strong>
+        <span class="cc-meta">
+          @if (ch.ascendancy || ch.className) {
+            <span>{{ ch.ascendancy || ch.className }}</span>
+          }
+          <span>{{ 'char.levelShort' | ft:{ n: ch.level } }}</span>
+          @if (ch.league) {
+            <span>{{ ch.league }}</span>
+          }
+          <span class="cc-src">{{ 'char.src.' + ch.source.kind | ft }}</span>
+          @if (svc.hasPob()) {
+            <span class="cc-pob" [title]="'char.pobReadyHint' | ft">PoB2</span>
+          }
+        </span>
+      </div>
+      <div class="cc-acts">
+        <button type="button" class="btn primary small" (click)="testItem.emit({ slot: null })">
+          <app-icon name="paste" [size]="14" />
+          <span>{{ 'char.testItem' | ft }}</span>
+        </button>
+        @if (canRefresh()) {
+          <button
+            type="button"
+            class="btn small"
+            [disabled]="svc.busy() || svc.cooling()"
+            [title]="'char.refreshHint' | ft"
+            (click)="refreshChar()"
+          >
+            <app-icon name="reset" [size]="14" />
+            <span>{{ 'char.refresh' | ft }}</span>
+          </button>
+        }
+        <button type="button" class="btn small ghost" (click)="showGear.set(!showGear())">
+          <app-icon [name]="showGear() ? 'chevronUp' : 'chevronDown'" [size]="14" />
+          <span>{{ 'char.gearBtn' | ft:{ n: ch.items.length } }}</span>
+        </button>
+        <button type="button" class="btn small ghost" (click)="showImporter() ? showImporter.set(false) : openImporter()">
+          <app-icon name="swap" [size]="14" />
+          <span>{{ 'char.change' | ft }}</span>
+        </button>
+        <button
+          type="button"
+          class="btn small ghost danger"
+          [class.confirm]="confirmClear()"
+          (click)="clearChar()"
+          (blur)="confirmClear.set(false)"
+        >
+          {{ (confirmClear() ? 'char.clearSure' : 'char.clear') | ft }}
+        </button>
+      </div>
+    </header>
+
+    @if (totals(); as tot) {
+      <div class="cc-stats">
+        <div class="cc-res">
+          <span [class]="'res-pill r-fire t-' + resTone(tot.fireResNet)" [title]="'char.resTip' | ft:{ net: tot.fireResNet, cap: 75 }">
+            <app-icon name="flame" [size]="12" /> {{ tot.fireResCapped }}%
+            @if (tot.fireResNet > 75) {
+              <small>({{ tot.fireResNet }})</small>
+            }
+          </span>
+          <span [class]="'res-pill r-cold t-' + resTone(tot.coldResNet)" [title]="'char.resTip' | ft:{ net: tot.coldResNet, cap: 75 }">
+            <app-icon name="snowflake" [size]="12" /> {{ tot.coldResCapped }}%
+            @if (tot.coldResNet > 75) {
+              <small>({{ tot.coldResNet }})</small>
+            }
+          </span>
+          <span [class]="'res-pill r-light t-' + resTone(tot.lightResNet)" [title]="'char.resTip' | ft:{ net: tot.lightResNet, cap: 75 }">
+            <app-icon name="bolt" [size]="12" /> {{ tot.lightResCapped }}%
+            @if (tot.lightResNet > 75) {
+              <small>({{ tot.lightResNet }})</small>
+            }
+          </span>
+          <span [class]="'res-pill r-chaos t-' + resTone(tot.chaosResNet)" [title]="'char.resTip' | ft:{ net: tot.chaosResNet, cap: 75 }">
+            <app-icon name="skull" [size]="12" /> {{ tot.chaosResCapped }}%
+          </span>
+          <label class="cc-pen">
+            <span>{{ 'char.penalty' | ft }}</span>
+            <select [ngModel]="ch.resPenalty" (ngModelChange)="changePenalty($event)">
+              @for (p of penaltyOptions; track p) {
+                <option [value]="p">{{ p }}%</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="cc-pools">
+          <span class="pool-pill" [title]="'char.lifeTip' | ft">
+            <app-icon name="heart" [size]="12" /> ~{{ tot.estimatedLife }}
+          </span>
+          @if (tot.energyShield > 0) {
+            <span class="pool-pill es">ES {{ tot.energyShield }}</span>
+          }
+          @if (tot.evasion > 0) {
+            <span class="pool-pill ev">EV {{ tot.evasion }}</span>
+          }
+          @if (tot.armour > 0) {
+            <span class="pool-pill ar">AR {{ tot.armour }}</span>
+          }
+          @if (tot.spirit > 0) {
+            <span class="pool-pill sp">Spirit {{ tot.spirit }}</span>
+          }
+          @if (tot.movementSpeed > 0) {
+            <span class="pool-pill ms">+{{ tot.movementSpeed }}% MS</span>
+          }
+          @if (tot.weaponDps > 0) {
+            <span class="pool-pill dps">{{ tot.weaponDps }} DPS</span>
+          }
+          <span class="pool-pill attr">STR {{ tot.str }} · DEX {{ tot.dex }} · INT {{ tot.int }}</span>
+        </div>
+      </div>
+    }
+
+    @if (showGear()) {
+      <div class="cc-gear">
+        <div class="slot-grid">
+          @for (s of slots; track s.slot) {
+            @let it = itemBySlot().get(s.slot);
+            <button
+              type="button"
+              class="slot-cell"
+              [class.filled]="!!it"
+              [class.on]="activeSlot() === s.slot"
+              (click)="selectSlot(s.slot)"
+            >
+              <span class="sc-top">
+                <app-icon [name]="s.icon" [size]="13" />
+                <span class="sc-lbl">{{ s.labelKey | ft }}</span>
+              </span>
+              <span [class]="'sc-name ' + (it ? 'r-' + it.rarity : 'empty')">
+                {{ it ? (it.name || it.base) : ('char.slot.empty' | ft) }}
+              </span>
+            </button>
+          }
+        </div>
+
+        @if (activeSlot(); as sl) {
+          <div class="slot-detail">
+            <div class="sd-head">
+              <div>
+                <strong>{{ 'char.slot.' + sl | ft }}</strong>
+                @if (activeItem(); as ai) {
+                  <span [class]="'sd-item r-' + ai.rarity">{{ ai.name || ai.base }}</span>
+                  @if (ai.base && ai.base !== ai.name) {
+                    <span class="sd-base">({{ ai.base }})</span>
+                  }
+                } @else {
+                  <span class="sd-base">{{ 'char.slot.empty' | ft }}</span>
+                }
+              </div>
+              <div class="sd-acts">
+                <button type="button" class="btn primary small" (click)="testItem.emit({ slot: sl })">
+                  <app-icon name="swap" [size]="13" /> {{ 'char.slot.compareBtn' | ft }}
+                </button>
+                <button type="button" class="btn small" (click)="pasteIntoActiveSlot()">
+                  <app-icon name="paste" [size]="13" /> {{ 'char.slot.pasteBtn' | ft }}
+                </button>
+                <button type="button" class="btn small ghost" (click)="slotPasteOpen.set(!slotPasteOpen())">
+                  <app-icon name="edit" [size]="13" />
+                </button>
+                @if (activeItem()) {
+                  <button type="button" class="btn small ghost danger" (click)="removeActiveSlot()">
+                    <app-icon name="trash" [size]="13" />
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (slotNotice()) {
+              <p class="sd-msg">{{ slotNotice() }}</p>
+            }
+
+            @if (slotPasteOpen()) {
+              <div class="sd-paste">
+                <textarea
+                  rows="4"
+                  [placeholder]="'char.slot.pastePlaceholder' | ft"
+                  [ngModel]="slotPasteText()"
+                  (ngModelChange)="slotPasteText.set($event)"
+                ></textarea>
+                <button type="button" class="btn small primary" (click)="saveTypedSlot()">
+                  <app-icon name="check" [size]="13" /> {{ 'char.slot.saveBtn' | ft }}
+                </button>
+              </div>
+            }
+
+            @if (activeItem(); as ai) {
+              @if (ai.mods.length) {
+                <ul class="sd-mods">
+                  @for (m of ai.mods; track $index) {
+                    <li [class.imp]="$index < ai.implicitCount">{{ m }}</li>
+                  }
+                </ul>
+              }
+            }
+          </div>
+        }
+      </div>
+    }
+  } @else {
+    <div class="cc-empty">
+      <div class="cce-info">
+        <strong><app-icon name="users" [size]="15" /> {{ 'char.emptyTitle' | ft }}</strong>
+        <p>{{ 'char.emptyDesc' | ft }}</p>
+      </div>
+      <div class="cce-acts">
+        @if (svc.upstreamExists()) {
+          <button type="button" class="btn primary small" [disabled]="svc.busy()" [title]="'forge.char.syncUpstreamHint' | ft" (click)="syncFromUpstream()">
+            <app-icon name="hood" [size]="14" /> {{ 'forge.char.syncUpstream' | ft }}
+          </button>
+        }
+        <button type="button" class="btn primary small" (click)="openImporter('ninja')">
+          <app-icon name="download" [size]="14" /> {{ 'char.importBtn' | ft }}
+        </button>
+        <button type="button" class="btn small ghost" (click)="openImporter('ggg')">
+          <app-icon name="globe" [size]="14" /> {{ 'char.tab.ggg' | ft }}
+        </button>
+        <button type="button" class="btn small ghost" (click)="openImporter('manual')">
+          <app-icon name="paste" [size]="14" /> {{ 'char.tab.manual' | ft }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (svc.busy()) {
+    <p class="cc-banner"><app-icon name="hourglass" [size]="14" /> {{ (svc.refreshing() ? 'char.refreshWait' : 'char.importWait') | ft }}</p>
+  } @else if (errorMessage()) {
+    <p class="cc-banner err" role="alert">
+      <app-icon name="info" [size]="14" />
+      <span>{{ errorMessage() }}</span>
+      @if (svc.errorCode() === 'auth-required') {
+        <button type="button" class="btn small primary" (click)="openTradeLogin()">{{ 'char.gggLoginBtn' | ft }}</button>
+      }
+      <button type="button" class="x" (click)="svc.clearError()">×</button>
+    </p>
+  }
+
+  @if (showImporter()) {
+    <div class="cc-imp">
+      <div class="ci-tabs">
+        <button type="button" class="ci-tab" [class.on]="importTab() === 'ninja'" (click)="importTab.set('ninja')">
+          {{ 'char.tab.ninja' | ft }}
+        </button>
+        <button type="button" class="ci-tab" [class.on]="importTab() === 'ggg'" (click)="importTab.set('ggg')">
+          {{ 'char.tab.ggg' | ft }}
+        </button>
+        <button type="button" class="ci-tab" [class.on]="importTab() === 'manual'" (click)="importTab.set('manual')">
+          {{ 'char.tab.manual' | ft }}
+        </button>
+        <button type="button" class="ci-close" (click)="showImporter.set(false)">×</button>
+      </div>
+
+      @if (importTab() === 'ninja') {
+        <div class="ci-body">
+          <p class="ci-hint">{{ 'char.ninja.hint' | ft }}</p>
+          <div class="ci-row">
+            <input
+              type="text"
+              class="ci-in"
+              [placeholder]="'char.ninja.linkPlaceholder' | ft"
+              [ngModel]="linkInput()"
+              (ngModelChange)="linkInput.set($event)"
+              (keydown.enter)="submitLink()"
+            />
+            <button type="button" class="btn primary small" [disabled]="svc.busy() || !linkInput().trim()" (click)="submitLink()">
+              {{ 'char.importGo' | ft }}
+            </button>
+            @if (svc.upstreamExists()) {
+              <button type="button" class="btn small" [disabled]="svc.busy()" [title]="'forge.char.syncUpstreamHint' | ft" (click)="syncFromUpstream()">
+                <app-icon name="hood" [size]="14" /> {{ 'forge.char.syncUpstream' | ft }}
+              </button>
+            }
+            <button type="button" class="btn small" [disabled]="svc.busy()" (click)="pickXml()">
+              <app-icon name="folder" [size]="14" /> {{ 'char.pickXml' | ft }}
+            </button>
+          </div>
+          <button type="button" class="ci-toggle" (click)="showNinjaFields.set(!showNinjaFields())">
+            {{ (showNinjaFields() ? 'char.ninja.hideFields' : 'char.ninja.showFields') | ft }}
+          </button>
+          @if (showNinjaFields()) {
+            <div class="ci-grid">
+              <input
+                type="text"
+                class="ci-in"
+                [placeholder]="'char.ninja.accountPh' | ft"
+                [ngModel]="ninjaAccount()"
+                (ngModelChange)="ninjaAccount.set($event)"
+              />
+              <input
+                type="text"
+                class="ci-in"
+                [placeholder]="'char.ninja.leaguePh' | ft"
+                [ngModel]="ninjaLeague()"
+                (ngModelChange)="ninjaLeague.set($event)"
+              />
+              <input
+                type="text"
+                class="ci-in"
+                [placeholder]="'char.ninja.charPh' | ft"
+                [ngModel]="ninjaChar()"
+                (ngModelChange)="ninjaChar.set($event)"
+                (keydown.enter)="submitNinjaFields()"
+              />
+              <button
+                type="button"
+                class="btn primary small"
+                [disabled]="svc.busy() || !ninjaAccount().trim() || !ninjaChar().trim()"
+                (click)="submitNinjaFields()"
+              >
+                {{ 'char.importGo' | ft }}
+              </button>
+            </div>
+          }
+        </div>
+      } @else if (importTab() === 'ggg') {
+        <div class="ci-body">
+          <p class="ci-hint">{{ 'char.ggg.hint' | ft }}</p>
+          <div class="ci-row">
+            <input
+              type="text"
+              class="ci-in"
+              [placeholder]="'char.ggg.accountPh' | ft"
+              [ngModel]="gggAccount()"
+              (ngModelChange)="gggAccount.set($event)"
+              (keydown.enter)="fetchGggList()"
+            />
+            <button type="button" class="btn primary small" [disabled]="svc.gggLoading() || svc.busy()" (click)="fetchGggList()">
+              <app-icon name="search" [size]="14" />
+              <span>{{ (svc.gggLoading() ? 'char.ggg.loading' : 'char.ggg.fetchBtn') | ft }}</span>
+            </button>
+          </div>
+          @if (svc.gggList().length) {
+            <div class="ggg-list">
+              @for (g of svc.gggList(); track g.name) {
+                <button type="button" class="ggg-row" [disabled]="svc.busy()" (click)="pickGggChar(g)">
+                  <strong>{{ g.name }}</strong>
+                  <span>{{ g.ascendancy || g.class }}</span>
+                  <span>Lv {{ g.level }}</span>
+                  <span class="muted">{{ g.league }}</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="ci-body">
+          <p class="ci-hint">{{ 'char.manual.hint' | ft }}</p>
+          <div class="ci-grid">
+            <input
+              type="text"
+              class="ci-in"
+              [placeholder]="'char.manual.namePh' | ft"
+              [ngModel]="manualName()"
+              (ngModelChange)="manualName.set($event)"
+            />
+            <label class="ci-lbl">
+              <span>{{ 'char.manual.level' | ft }}</span>
+              <input
+                type="number"
+                min="1"
+                max="100"
+                class="ci-num"
+                [ngModel]="manualLevel()"
+                (ngModelChange)="manualLevel.set($event)"
+              />
+            </label>
+            <label class="ci-lbl">
+              <span>{{ 'char.penalty' | ft }}</span>
+              <select class="ci-num" [ngModel]="manualPenalty()" (ngModelChange)="manualPenalty.set($event)">
+                @for (p of penaltyOptions; track p) {
+                  <option [value]="p">{{ p }}%</option>
+                }
+              </select>
+            </label>
+            <button type="button" class="btn primary small" (click)="createManual()">
+              {{ 'char.manual.createBtn' | ft }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>
